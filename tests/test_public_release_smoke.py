@@ -837,6 +837,98 @@ def test_drt_fkv_multiphase_framework_uses_editable_template(tmp_path: Path, mon
     assert len(scene["edges"]) >= 25
 
 
+def test_context_reordering_plm_qa_framework_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "context_reordering_plm_qa.png"
+    Image.new("RGB", (1592, 982), "white").save(source)
+    monkeypatch.setattr(
+        image_auto_scene,
+        "run_ocr",
+        lambda _path: fake_ocr_items([
+            "Context",
+            "Split",
+            "Question",
+            "Sentence",
+            "Prompt",
+            "LLM",
+            "Key Entity Detection",
+            "Similarity Calculation",
+            "Coherence Adjustment",
+            "Reordering",
+            "Selection",
+            "NewContext",
+            "Input question",
+            "Input context",
+            "PLM",
+            "MLP",
+            "Sigmoid",
+            "Token Loss",
+            "Span Loss",
+            "Span Selection",
+            "Maximum Margin",
+            "Global Norm",
+            "Span Representation",
+            "Span Enumeration",
+            "Span Interaction",
+            "Boundary Representation",
+            "Boundary Enumeration",
+            "Boundary Aggregation",
+            "Score",
+            "Total Loss",
+        ]),
+    )
+
+    scene = image_auto_scene.build_scene(source, allow_raster_tiles=False, reconstruction_mode="standard")
+    texts = "\n".join(str(node.get("text", "")) for node in scene["nodes"])
+    node_types = [node.get("type") for node in scene["nodes"]]
+
+    assert scene["metadata"]["created_by"] == "fig4visio.image_auto_scene.context_reordering_plm_qa_framework"
+    assert scene["metadata"]["architecture_template"] == "context_reordering_plm_qa_framework"
+    assert scene["metadata"]["raster_tile_policy"] == "semantic_template_no_raster_tiles"
+    assert scene["metadata"]["region_strategy"] == "region_first"
+    assert scene["assets"] == []
+    assert all(node.get("type") != "image_tile" for node in scene["nodes"])
+    assert node_types.count("group_container") >= 5
+    assert node_types.count("rounded_process") >= 18
+    assert node_types.count("feature_vector_stack") >= 14
+    assert node_types.count("grid_matrix") >= 5
+    assert node_types.count("ellipse_node") >= 35
+    assert node_types.count("polygon_node") >= 4
+    for label in [
+        "Context",
+        "Split",
+        "Question",
+        "Sentence",
+        "Prompt",
+        "LLM",
+        "Key Entity Detection",
+        "Relevant Sentence",
+        "Coherence\nAdjustment",
+        "Similarity Calculation",
+        "Reordering",
+        "Selection",
+        "NewContext",
+        "Input question",
+        "Input context",
+        "PLM",
+        "MLP",
+        "Sigmoid",
+        "Token Loss",
+        "Span Loss",
+        "Total Loss",
+        "Span Selection",
+        "Maximum\nMargin",
+        "Global Norm",
+        "Span Representation",
+        "Span\nEnumeration",
+        "Span\nInteraction",
+        "Boundary Representation",
+        "Boundary\nEnumeration",
+        "Boundary\nAggregation",
+    ]:
+        assert label in texts
+    assert len(scene["edges"]) >= 70
+
+
 def test_channel_attention_recalibration_uses_editable_shape_template(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "channel_attention.png"
     Image.new("RGB", (981, 469), "white").save(source)

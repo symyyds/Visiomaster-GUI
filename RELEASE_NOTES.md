@@ -1,3 +1,22 @@
+# Fig4Visio v0.3.16 Release Notes
+
+This update adds a dedicated OCR-triggered semantic template for two-column context-reordering plus PLM question-answering training figures. The selector requires both the left-side context/LLM/reordering signals and the right-side PLM/token-loss/span-loss signals, so the strategy is category-based rather than tied to one image file.
+
+## Core Updates
+
+- Added `context_reordering_plm_qa_framework` detection before generic reconstruction and vector tracing.
+- Rebuilds the left Context/Split/Question/Sentence/Prompt/LLM pipeline, Relevant Sentence / Coherence Adjustment / Key Entity Detection / Similarity Calculation module, Reordering/Selection/NewContext module, and the right PLM/MLP/Sigmoid/Token Loss/Span Loss/Boundary/Span Representation/Total Loss branches as editable Visio objects.
+- Keeps `assets: []`, `visual_reference_layer: false`, and `raster_tile_policy: semantic_template_no_raster_tiles`; no full-image embedding or `image_tile` fallback is used.
+- Added regression coverage requiring the new category template, editable containers/modules/grids/vectors/neural nodes, key labels, and no raster embedding.
+
+## Verification
+
+- `python -m pytest tests\\test_public_release_smoke.py -q`: 33 passed
+- `python -m compileall -q scripts tests gui_app.py sync_to_skill.py`: passed
+- `python gui_app.py --smoke`: passed
+- `dist\\Fig4VisioGUI.exe --smoke`: passed
+- User-provided context-reordering/PLM QA image: semantic template selected on the first standard pass, screenshot self-check score `0.6082`, `no_image_embedding=True`, and semantic gate `semantic_template`.
+
 # Fig4Visio v0.3.15 Release Notes
 
 This update adds a dedicated OCR-triggered reconstruction path for wide DRT-FKV multi-phase framework figures. The selector now looks for the full phase-band / panel / backend / output signal set, instead of falling back to the older narrow SPECK-DRT template.

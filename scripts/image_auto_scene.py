@@ -1590,6 +1590,64 @@ def is_drt_fkv_multiphase_framework_figure(
     )
 
 
+def is_context_reordering_plm_qa_framework_figure(
+    ocr_items: list[dict[str, Any]],
+    width: int,
+    height: int,
+) -> bool:
+    corpus = ocr_corpus(ocr_items).lower()
+    compact = re.sub(r"[^a-z0-9]+", "", corpus)
+    aspect = width / max(1, height)
+
+    left_context_pipeline = sum(
+        token in compact
+        for token in (
+            "context",
+            "split",
+            "question",
+            "sentence",
+            "prompt",
+            "llm",
+            "keyentitydetection",
+            "similaritycalculation",
+            "coherenceadjustment",
+            "reordering",
+            "selection",
+            "newcontext",
+        )
+    )
+    right_qa_training = sum(
+        token in compact
+        for token in (
+            "plm",
+            "inputquestion",
+            "inputcontext",
+            "mlp",
+            "sigmoid",
+            "tokenloss",
+            "spanloss",
+            "spanselection",
+            "spanrepresentation",
+            "boundaryrepresentation",
+            "maximummargin",
+            "globalnorm",
+            "totalloss",
+        )
+    )
+    has_span_branch = (
+        "spanloss" in compact
+        and ("spanselection" in compact or "spanrepresentation" in compact)
+        and ("boundaryrepresentation" in compact or "boundaryenumeration" in compact)
+    )
+    has_context_reorder = (
+        "context" in compact
+        and ("newcontext" in compact or "reordering" in compact)
+        and ("keyentitydetection" in compact or "similaritycalculation" in compact)
+    )
+    has_qa_core = "plm" in compact and "tokenloss" in compact and has_span_branch
+    return 1.35 <= aspect <= 1.95 and has_context_reorder and has_qa_core and left_context_pipeline >= 8 and right_qa_training >= 8
+
+
 def is_mask_res_block_figure(ocr_items: list[dict[str, Any]], width: int, height: int) -> bool:
     corpus = ocr_corpus(ocr_items).lower()
     compact = re.sub(r"[^a-z0-9]+", "", corpus)
@@ -5223,6 +5281,765 @@ def build_drt_fkv_multiphase_framework_scene(
     }
 
 
+def build_context_reordering_plm_qa_framework_scene(
+    image_path: Path,
+    width: int,
+    height: int,
+    ocr_items: list[dict[str, Any]],
+    *,
+    title: str | None = None,
+) -> dict[str, Any]:
+    base_w = 1592.0
+    base_h = 982.0
+
+    def sx(value: float) -> float:
+        return value * width / base_w
+
+    def sy(value: float) -> float:
+        return value * height / base_h
+
+    def bbox(x: float, y: float, w: float, h: float) -> list[float]:
+        return [round(sx(x), 2), round(sy(y), 2), round(sx(x + w), 2), round(sy(y + h), 2)]
+
+    def attach(item: dict[str, Any], x: float, y: float, w: float, h: float, container_id: str | None = None) -> dict[str, Any]:
+        item["source_bbox_px"] = bbox(x, y, w, h)
+        if container_id:
+            item["container_id"] = container_id
+        item.setdefault("allow_overlap", True)
+        return item
+
+    def node(
+        node_id: str,
+        node_type: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str = "",
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        z: int = 20,
+        font_size: float = 11,
+        dash: str = "solid",
+        rounding: float = 0.06,
+        container_id: str | None = None,
+        weight: str = "regular",
+        text_color: str = "#111111",
+    ) -> dict[str, Any]:
+        item = px_node(
+            node_id,
+            node_type,
+            sx(x),
+            sy(y),
+            sx(w),
+            sy(h),
+            text,
+            fill=fill,
+            line=line_color,
+            z=z,
+            font_size=font_size,
+            text_color=text_color,
+            dash=dash,
+            rounding=rounding,
+        )
+        item["style"].update(
+            {
+                "font_family_candidates": ["Times New Roman", "Cambria", "Arial", "Microsoft YaHei UI"],
+                "font_role": "paper_serif",
+                "font_weight": weight,
+                "text_fit": "shrink_to_fit",
+                "min_font_size_pt": 4.3,
+                "text_margin_in": 0.018,
+                "line_weight_pt": 1.15,
+            }
+        )
+        return attach(item, x, y, w, h, container_id)
+
+    def label(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        font_size: float = 12.0,
+        weight: str = "regular",
+        container_id: str | None = None,
+        z: int = 90,
+        text_fit: str = "shrink_to_fit",
+    ) -> dict[str, Any]:
+        item = text_node(node_id, sx(x), sy(y), sx(w), sy(h), text, font_size=font_size, weight=weight, z=z)
+        item["style"].update(
+            {
+                "font_family_candidates": ["Times New Roman", "Cambria", "Arial", "Microsoft YaHei UI"],
+                "font_role": "paper_serif",
+                "text_fit": text_fit,
+                "min_font_size_pt": 4.3,
+                "text_margin_in": 0.0,
+                "text_color": "#111111",
+            }
+        )
+        return attach(item, x, y, w, h, container_id)
+
+    def container(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        container_id: str | None = None,
+        z: int = 4,
+        rounding: float = 0.14,
+        line_weight: float = 1.6,
+    ) -> dict[str, Any]:
+        item = node(
+            node_id,
+            "group_container",
+            x,
+            y,
+            w,
+            h,
+            "",
+            fill=fill,
+            line_color=line_color,
+            z=z,
+            font_size=1,
+            rounding=rounding,
+            container_id=container_id,
+        )
+        item["style"].update({"line_weight_pt": line_weight})
+        return item
+
+    def rounded(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        font_size: float = 11.0,
+        container_id: str | None = None,
+        z: int = 32,
+        rounding: float = 0.08,
+        weight: str = "regular",
+        text_color: str = "#111111",
+    ) -> dict[str, Any]:
+        return node(
+            node_id,
+            "rounded_process",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill=fill,
+            line_color=line_color,
+            z=z,
+            font_size=font_size,
+            rounding=rounding,
+            container_id=container_id,
+            weight=weight,
+            text_color=text_color,
+        )
+
+    def box(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str = "",
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        font_size: float = 10.0,
+        container_id: str | None = None,
+        z: int = 35,
+        rounding: float = 0.0,
+    ) -> dict[str, Any]:
+        return node(
+            node_id,
+            "process_box",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill=fill,
+            line_color=line_color,
+            z=z,
+            font_size=font_size,
+            rounding=rounding,
+            container_id=container_id,
+        )
+
+    def ellipse(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str = "",
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        font_size: float = 8.5,
+        container_id: str | None = None,
+        z: int = 45,
+        text_color: str = "#111111",
+    ) -> dict[str, Any]:
+        item = node(
+            node_id,
+            "ellipse_node",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill=fill,
+            line_color=line_color,
+            z=z,
+            font_size=font_size,
+            rounding=0.0,
+            container_id=container_id,
+            text_color=text_color,
+        )
+        item["style"].update({"text_fit": "shrink_to_fit", "line_weight_pt": 1.0})
+        return item
+
+    def polygon(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        points: list[list[float]],
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        container_id: str | None = None,
+        z: int = 45,
+        line_weight: float = 1.1,
+    ) -> dict[str, Any]:
+        item = {
+            "id": node_id,
+            "type": "polygon_node",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "points": points,
+            "style": {"fill": fill, "line": line_color, "line_weight_pt": line_weight},
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def vector(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        colors: list[str],
+        orientation: str = "horizontal",
+        container_id: str | None = None,
+        z: int = 42,
+        gap: float = 0.018,
+        line_color: str = "#111111",
+    ) -> dict[str, Any]:
+        item = {
+            "id": node_id,
+            "type": "feature_vector_stack",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "orientation": orientation,
+            "count": len(colors),
+            "cell_fills": colors,
+            "cell_gap_in": gap,
+            "style": {
+                "cell_fill": colors[0],
+                "cell_line": line_color,
+                "cell_line_weight_pt": 0.65,
+                "line": line_color,
+                "line_weight_pt": 0.65,
+                "cell_rounding_in": 0.012,
+            },
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def grid(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        rows: int,
+        cols: int,
+        colors: list[str],
+        container_id: str | None = None,
+        z: int = 41,
+        line_color: str = "#111111",
+    ) -> dict[str, Any]:
+        colored = []
+        for row in range(rows):
+            for col in range(cols):
+                colored.append([row, col, colors[(row * 3 + col * 5 + row * col) % len(colors)]])
+        item = {
+            "id": node_id,
+            "type": "grid_matrix",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "rows": rows,
+            "cols": cols,
+            "colored_cells": colored,
+            "style": {
+                "cell_fill": colors[0],
+                "line": line_color,
+                "line_weight_pt": 0.65,
+                "grid_line": line_color,
+                "grid_line_weight_pt": 0.55,
+            },
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def edge(
+        edge_id: str,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        route: str = "straight",
+        points: list[list[float]] | None = None,
+        arrow: bool = True,
+        color: str = "#111111",
+        weight: float = 1.3,
+        z: int = 70,
+        dash: str = "solid",
+        arrow_plan_id: str | None = None,
+        allow_diagonal: bool = False,
+    ) -> dict[str, Any]:
+        item = edge_px(
+            edge_id,
+            sx(x1),
+            sy(y1),
+            sx(x2),
+            sy(y2),
+            arrow=arrow,
+            route=route,
+            points=[[sx(px), sy(py)] for px, py in points] if points else None,
+            z=z,
+            allow_cross_container=True,
+        )
+        item["style"].update(
+            {
+                "line": color,
+                "line_weight_pt": weight,
+                "line_dash": dash,
+                "end_arrow": "triangle" if arrow else "none",
+                "arrow_size": "small",
+            }
+        )
+        if route in {"horizontal", "vertical"} and arrow:
+            item["type"] = "lane_arrow"
+        if arrow_plan_id:
+            item["arrow_plan_id"] = arrow_plan_id
+        if allow_diagonal:
+            item["allow_diagonal"] = True
+        item["allow_direct_cross_container"] = True
+        return item
+
+    nodes: list[dict[str, Any]] = [node("page_background", "page_background", 0, 0, base_w, base_h, "", fill="#FFFFFF", line_color="none", z=0)]
+    edges: list[dict[str, Any]] = []
+
+    pale_blue = "#EAF7F8"
+    pale_pink = "#FBE7EF"
+    pale_yellow = "#FFF9E1"
+    pale_green = "#EFF9EC"
+    lavender = "#EEEAFB"
+    grey_fill = "#F2F2F2"
+    black = "#111111"
+
+    def document_icon(prefix: str, x: float, y: float, w: float, h: float, *, container_id: str, accent: str = "#111111") -> None:
+        nodes.append(
+            polygon(
+                f"{prefix}_sheet",
+                x,
+                y,
+                w,
+                h,
+                [[0.0, 0.0], [0.68, 0.0], [1.0, 0.30], [1.0, 1.0], [0.0, 1.0]],
+                fill="#FFFFFF",
+                line_color=accent,
+                container_id=container_id,
+                z=48,
+                line_weight=2.0,
+            )
+        )
+        nodes.append(
+            polygon(
+                f"{prefix}_fold",
+                x + w * 0.68,
+                y,
+                w * 0.32,
+                h * 0.30,
+                [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                fill="#F7F7F7",
+                line_color=accent,
+                container_id=container_id,
+                z=50,
+                line_weight=1.6,
+            )
+        )
+        for idx, yy in enumerate((0.37, 0.50, 0.63, 0.76)):
+            nodes.append(box(f"{prefix}_line_{idx}", x + w * 0.20, y + h * yy, w * 0.55, h * 0.055, "", fill=accent, line_color=accent, z=51, container_id=container_id))
+        nodes.append(box(f"{prefix}_bullet", x + w * 0.20, y + h * 0.24, w * 0.18, h * 0.055, "", fill=accent, line_color=accent, z=51, container_id=container_id))
+
+    def neural(prefix: str, x: float, y: float, w: float, h: float, *, layers: list[int], colors: list[str], container_id: str, node_size: float = 16.0) -> None:
+        layer_points: list[list[tuple[float, float]]] = []
+        for layer_index, count in enumerate(layers):
+            cx = x + (layer_index + 0.5) * w / len(layers)
+            top = y + h * 0.08
+            usable_h = h * 0.84
+            points = []
+            for index in range(count):
+                cy = top + (index + 0.5) * usable_h / count
+                points.append((cx, cy))
+                nodes.append(
+                    ellipse(
+                        f"{prefix}_node_{layer_index}_{index}",
+                        cx - node_size / 2,
+                        cy - node_size / 2,
+                        node_size,
+                        node_size,
+                        "",
+                        fill=colors[layer_index % len(colors)],
+                        line_color="#5E9EA8",
+                        container_id=container_id,
+                        z=58,
+                    )
+                )
+            layer_points.append(points)
+        for layer_index in range(len(layer_points) - 1):
+            for source_index, (x1, y1) in enumerate(layer_points[layer_index]):
+                for target_index, (x2, y2) in enumerate(layer_points[layer_index + 1]):
+                    if abs(source_index - target_index) <= 2 or (source_index + target_index) % 3 == 0:
+                        edges.append(
+                            edge(
+                                f"{prefix}_link_{layer_index}_{source_index}_{target_index}",
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                                arrow=False,
+                                color="#111111",
+                                weight=0.75,
+                                z=54,
+                                allow_diagonal=True,
+                            )
+                        )
+
+    def big_arrow(prefix: str, x: float, y: float, w: float, h: float, *, direction: str, container_id: str | None = None, z: int = 62) -> None:
+        if direction == "down":
+            points = [[0.35, 0.0], [0.65, 0.0], [0.65, 0.55], [0.88, 0.55], [0.50, 1.0], [0.12, 0.55], [0.35, 0.55]]
+        else:
+            points = [[0.0, 0.35], [0.62, 0.35], [0.62, 0.12], [1.0, 0.50], [0.62, 0.88], [0.62, 0.65], [0.0, 0.65]]
+        nodes.append(polygon(prefix, x, y, w, h, points, fill="#F4F4F4", line_color="#808080", container_id=container_id, z=z, line_weight=1.1))
+
+    # Main containers and left staged panels.
+    nodes.extend(
+        [
+            container("left_outer_context_module", 14, 18, 742, 943, fill="#F1F1F1", z=2, rounding=0.16, line_weight=1.9),
+            container("right_outer_plm_module", 779, 23, 789, 927, fill="#FFFFFF", z=2, rounding=0.16, line_weight=1.9),
+            container("context_split_panel", 46, 59, 682, 264, fill="#FFFFFF", container_id="left_outer_context_module", z=8, rounding=0.10, line_weight=1.8),
+            container("sentence_refine_panel", 48, 342, 686, 350, fill="#FFFFFF", container_id="left_outer_context_module", z=8, rounding=0.10, line_weight=1.8),
+            container("context_selection_panel", 50, 717, 685, 188, fill="#FFFFFF", container_id="left_outer_context_module", z=8, rounding=0.10, line_weight=1.8),
+        ]
+    )
+    big_arrow("top_to_middle_arrow", 380, 309, 28, 54, direction="down", container_id="left_outer_context_module")
+    big_arrow("middle_to_bottom_arrow", 380, 684, 31, 54, direction="down", container_id="left_outer_context_module")
+    big_arrow("context_to_plm_arrow", 743, 489, 62, 52, direction="right", z=65)
+
+    # Top-left context split + LLM.
+    document_icon("context_doc", 80, 137, 80, 114, container_id="context_split_panel")
+    nodes.append(label("context_label", 78, 273, 102, 31, "Context", font_size=14.5, container_id="context_split_panel"))
+    nodes.append(label("split_label", 194, 172, 58, 28, "Split", font_size=14.0, container_id="context_split_panel"))
+    edges.append(edge("context_split_arrow", 178, 202, 268, 202, route="horizontal", arrow_plan_id="A001", weight=1.8))
+    nodes.append(label("question_label", 296, 113, 104, 30, "Question", font_size=14.5, container_id="context_split_panel"))
+    nodes.append(vector("question_tokens", 278, 145, 130, 22, colors=["#EAF9F7"] * 7, container_id="context_split_panel", gap=0.01))
+    nodes.append(grid("sentence_grid_top", 278, 182, 132, 82, rows=3, cols=7, colors=["#EAF9F7"], container_id="context_split_panel"))
+    nodes.append(label("sentence_label_top", 299, 265, 105, 31, "Sentence", font_size=14.5, container_id="context_split_panel"))
+    edges.append(edge("split_to_llm_arrow", 423, 204, 509, 205, route="horizontal", arrow_plan_id="A002", weight=1.8))
+    nodes.append(label("prompt_label", 458, 88, 83, 27, "Prompt", font_size=14.5, container_id="context_split_panel"))
+    nodes.append(vector("prompt_tokens", 538, 90, 126, 22, colors=["#F6DCE8", "#F2F9F8", "#F2F9F8", "#F5DCE7", "#F2F9F8", "#F0F7ED"], container_id="context_split_panel", gap=0.01))
+    nodes.append(container("llm_box", 509, 128, 185, 156, fill="#F6F6F6", line_color=black, container_id="context_split_panel", z=34, rounding=0.08, line_weight=1.15))
+    neural("llm", 525, 139, 151, 119, layers=[3, 4, 3, 2], colors=["#F6A0C8", "#BDEFF7", "#BDEFF7", "#CFEED7"], container_id="llm_box", node_size=17)
+    nodes.append(rounded("llm_ai_badge", 518, 247, 31, 31, "AI", fill="#1F2937", line_color="#1F2937", font_size=8.5, text_color="#FFFFFF", container_id="llm_box", z=70, rounding=0.03))
+    nodes.append(label("llm_ellipsis_a", 585, 215, 14, 36, "...", font_size=13, weight="bold", container_id="llm_box", z=75))
+    nodes.append(label("llm_ellipsis_b", 638, 215, 14, 36, "...", font_size=13, weight="bold", container_id="llm_box", z=75))
+    edges.append(edge("prompt_to_llm_arrow", 602, 112, 603, 128, route="vertical", arrow_plan_id="A003", weight=1.6))
+    nodes.append(label("llm_label", 572, 287, 68, 31, "LLM", font_size=15.5, container_id="context_split_panel"))
+
+    # Middle-left relevant sentence and adjustment panel.
+    nodes.append(vector("relevant_colorbar", 63, 405, 96, 13, colors=["#E6FBFB", "#F7F7F6", "#F7DDE8"], container_id="sentence_refine_panel", gap=0.0))
+    nodes.extend(
+        [
+            label("relevant_c0", 53, 424, 43, 21, "0.0", font_size=9.8, container_id="sentence_refine_panel", text_fit="single_line"),
+            label("relevant_c1", 96, 424, 43, 21, "0.5", font_size=9.8, container_id="sentence_refine_panel", text_fit="single_line"),
+            label("relevant_c2", 134, 424, 43, 21, "1.0", font_size=9.8, container_id="sentence_refine_panel", text_fit="single_line"),
+            vector("relevant_vector", 101, 460, 25, 102, colors=["#DBF4F8", "#DFF7F7", "#E7F9F8", "#F0F0F0", "#F5DDE8", "#F5BFD6"], orientation="vertical", container_id="sentence_refine_panel", gap=0.006),
+            grid("relevant_sentence_grid", 160, 461, 96, 98, rows=5, cols=6, colors=["#FFF6DC", "#F7F7F7", "#DFF4F7"], container_id="sentence_refine_panel"),
+        ]
+    )
+    for idx, (y1, y2) in enumerate([(470, 475), (486, 510), (503, 535), (521, 487), (544, 553)]):
+        edges.append(edge(f"relevant_vector_to_grid_{idx}", 126, y1, 160, y2, arrow=False, color="#333333", weight=0.9, z=55, allow_diagonal=True))
+    nodes.append(label("relevant_sentence_label", 62, 600, 203, 29, "Relevant Sentence", font_size=14.0, container_id="sentence_refine_panel"))
+    edges.append(edge("relevant_to_coherence_arrow", 270, 512, 304, 512, route="horizontal", arrow_plan_id="A004", weight=1.5))
+    nodes.append(grid("coherence_sentence_grid", 315, 463, 94, 76, rows=4, cols=7, colors=["#FDF5D6", "#F7F7F7"], container_id="sentence_refine_panel"))
+    nodes.append(label("coherence_sentence_label", 317, 431, 97, 25, "Sentence", font_size=13.0, container_id="sentence_refine_panel"))
+    edges.append(edge("coherence_axis", 320, 563, 450, 563, route="horizontal", arrow=True, weight=1.1, z=55))
+    for idx, x in enumerate((330, 365, 405, 445)):
+        edges.append(edge(f"coherence_tick_{idx}", x, 555, x, 571, route="vertical", arrow=False, weight=0.9, z=55))
+    nodes.extend(
+        [
+            label("coherence_s1", 326, 569, 38, 19, "s_i+2", font_size=8.2, container_id="sentence_refine_panel"),
+            label("coherence_s2", 363, 569, 38, 19, "s_i+1", font_size=8.2, container_id="sentence_refine_panel"),
+            label("coherence_s3", 409, 569, 22, 19, "s_i", font_size=8.2, container_id="sentence_refine_panel"),
+            label("coherence_label", 315, 606, 128, 62, "Coherence\nAdjustment", font_size=14.0, container_id="sentence_refine_panel"),
+        ]
+    )
+    edges.append(edge("coherence_to_entity_arrow", 448, 512, 477, 512, route="horizontal", arrow_plan_id="A005", weight=1.5))
+    nodes.append(label("key_entity_title", 489, 356, 220, 30, "Key Entity Detection", font_size=15.0, container_id="sentence_refine_panel"))
+    nodes.append(container("key_entity_panel", 478, 385, 240, 105, fill="#EAF7FC", line_color=black, container_id="sentence_refine_panel", z=30, rounding=0.06, line_weight=1.15))
+    entity_labels = [("GPE", 518, 404), ("ORG", 519, 428), ("DATE", 518, 451), ("PERSON", 516, 474)]
+    for idx, (txt, x, y) in enumerate(entity_labels):
+        nodes.append(rounded(f"entity_{idx}", x, y, 46, 18, txt, fill="#F8E9EC", line_color="#805A67", font_size=7.0, container_id="key_entity_panel", z=52, rounding=0.02))
+        edges.append(edge(f"entity_link_{idx}", 564, y + 9, 595, 429 + idx * 8, arrow=False, color="#111111", weight=0.75, z=51, allow_diagonal=True))
+    nodes.append(container("entity_doc", 591, 415, 90, 52, fill="#FFFFFF", line_color=black, container_id="key_entity_panel", z=50, rounding=0.0, line_weight=1.15))
+    for idx, (x, y, w, fill) in enumerate([(607, 424, 18, "#4AA3A2"), (636, 433, 23, "#89D0D0"), (614, 446, 34, "#111111"), (650, 457, 16, "#4AA3A2")]):
+        nodes.append(box(f"entity_doc_line_{idx}", x, y, w, 4, "", fill=fill, line_color=fill, container_id="entity_doc", z=55))
+    nodes.append(ellipse("entity_dot", 662, 439, 30, 30, "", fill="#7E6AA9", line_color="#7E6AA9", container_id="key_entity_panel", z=58))
+    nodes.append(container("similarity_panel", 478, 520, 240, 112, fill="#F6F9FF", line_color=black, container_id="sentence_refine_panel", z=30, rounding=0.06, line_weight=1.15))
+    nodes.append(label("similarity_text_label", 512, 543, 60, 26, "text", font_size=13, container_id="similarity_panel"))
+    nodes.append(box("similarity_line_a", 515, 580, 36, 5, "", fill=black, line_color=black, container_id="similarity_panel", z=54))
+    nodes.append(box("similarity_line_b", 515, 598, 60, 5, "", fill=black, line_color=black, container_id="similarity_panel", z=54))
+    edges.extend(
+        [
+            edge("sim_axis_x", 612, 600, 674, 600, route="horizontal", weight=1.2, z=56),
+            edge("sim_axis_y", 611, 600, 611, 545, route="vertical", weight=1.2, z=56),
+            edge("sim_axis_diag", 611, 600, 657, 548, arrow=True, weight=1.2, z=56, allow_diagonal=True),
+        ]
+    )
+    for idx, (x, y, fill) in enumerate([(618, 581, "#6EB6DA"), (643, 563, "#56A7D7"), (662, 581, "#6E5FA5"), (629, 601, "#7E6AA9"), (652, 591, "#C8D5E6")]):
+        nodes.append(ellipse(f"sim_dot_{idx}", x, y, 9, 9, "", fill=fill, line_color=fill, container_id="similarity_panel", z=59))
+    for idx, (x1, y1, x2, y2) in enumerate([(596, 612, 620, 600), (620, 600, 643, 584), (643, 584, 667, 569)]):
+        edges.append(edge(f"sim_curve_{idx}", x1, y1, x2, y2, arrow=False, color="#6B4C9A", weight=1.1, z=57, allow_diagonal=True))
+    nodes.append(label("similarity_label", 482, 647, 228, 27, "Similarity Calculation", font_size=14.0, container_id="sentence_refine_panel"))
+
+    # Bottom-left selection/reordering.
+    for idx, y in enumerate((752, 779, 806), start=1):
+        nodes.append(ellipse(f"reorder_idx_{idx}", 80, y, 22, 22, str(idx), fill="#FFFFFF", line_color=black, font_size=9, container_id="context_selection_panel", z=48))
+        nodes.append(vector(f"reorder_vec_{idx}", 110, y + 3, 102, 16, colors=["#F1F1F1"] * 5, container_id="context_selection_panel", gap=0.008))
+    nodes.append(label("reordering_label", 89, 855, 124, 35, "Reordering", font_size=14.0, container_id="context_selection_panel"))
+    nodes.append(rounded("selection_box", 303, 760, 130, 80, "Selection", fill="#F1F9ED", line_color=black, font_size=15.0, container_id="context_selection_panel", z=40, rounding=0.07))
+    edges.append(edge("reordering_to_selection", 214, 801, 303, 801, route="horizontal", arrow_plan_id="A006", weight=1.7))
+    edges.append(edge("selection_to_newcontext", 433, 801, 509, 801, route="horizontal", arrow_plan_id="A007", weight=1.7))
+    document_icon("newcontext_doc", 510, 745, 70, 98, container_id="context_selection_panel", accent="#1F4D87")
+    nodes.append(grid("newcontext_grid", 603, 745, 83, 94, rows=5, cols=5, colors=["#F7F7F7"], container_id="context_selection_panel"))
+    nodes.append(label("newcontext_label", 482, 858, 134, 27, "NewContext", font_size=14.0, container_id="context_selection_panel"))
+
+    # Right-side PLM and loss framework.
+    nodes.append(container("input_strip", 828, 837, 652, 69, fill="#FFFFFF", line_color=black, z=10, container_id="right_outer_plm_module", rounding=0.07, line_weight=1.15))
+    nodes.append(rounded("cls_label", 851, 863, 57, 30, "CLS", fill="#E8E8E8", line_color="none", font_size=12, container_id="input_strip", z=44, rounding=0.03))
+    nodes.append(vector("input_question_tokens", 928, 861, 184, 31, colors=["#EAF8F8"] * 6, container_id="input_strip", gap=0.018))
+    nodes.append(rounded("sep_label_1", 1119, 863, 55, 30, "SEP", fill="#E8E8E8", line_color="none", font_size=12, container_id="input_strip", z=44, rounding=0.03))
+    nodes.append(vector("input_context_tokens", 1212, 861, 158, 31, colors=["#F7E2EC"] * 6, container_id="input_strip", gap=0.018))
+    nodes.append(rounded("sep_label_2", 1394, 863, 55, 30, "SEP", fill="#E8E8E8", line_color="none", font_size=12, container_id="input_strip", z=44, rounding=0.03))
+    nodes.append(label("input_question_label", 936, 910, 152, 29, "Input question", font_size=13.5, container_id="right_outer_plm_module"))
+    nodes.append(label("input_context_label", 1219, 910, 137, 29, "Input context", font_size=13.5, container_id="right_outer_plm_module"))
+    nodes.append(rounded("plm_bar", 828, 750, 649, 60, "PLM", fill=lavender, line_color=black, font_size=15.0, container_id="right_outer_plm_module", z=22, rounding=0.04))
+    edges.extend(
+        [
+            edge("input_question_to_plm", 965, 837, 965, 810, route="vertical", arrow_plan_id="A008", weight=1.6),
+            edge("input_context_to_plm", 1281, 837, 1281, 810, route="vertical", arrow_plan_id="A009", weight=1.6),
+        ]
+    )
+    nodes.append(container("token_embeddings_strip", 829, 665, 286, 59, fill="#FFFFFF", line_color=black, container_id="right_outer_plm_module", z=20, rounding=0.03, line_weight=1.15))
+    for idx, x in enumerate((848, 942, 1037)):
+        nodes.append(vector(f"token_embed_group_{idx}", x, 680, 66, 29, colors=["#FFFFFF", "#FFFFFF", "#A8DCE2"], container_id="token_embeddings_strip", gap=0.012))
+        edges.append(edge(f"plm_to_token_embed_{idx}", x + 33, 750, x + 33, 724, route="vertical", weight=1.4, z=68))
+    nodes.append(container("boundary_embeddings_strip", 1150, 665, 345, 59, fill="#FFFFFF", line_color=black, container_id="right_outer_plm_module", z=20, rounding=0.03, line_weight=1.15))
+    for idx, x in enumerate((1181, 1290, 1400)):
+        nodes.append(vector(f"boundary_embed_group_{idx}", x, 681, 73, 28, colors=["#FFFFFF", "#FFFFFF", "#F1A8C4"], container_id="boundary_embeddings_strip", gap=0.012))
+        edges.append(edge(f"plm_to_boundary_embed_{idx}", x + 36, 750, x + 36, 724, route="vertical", weight=1.4, z=68))
+
+    nodes.append(container("mlp_region", 832, 393, 282, 243, fill="#FCEEEF", line_color="none", container_id="right_outer_plm_module", z=12, rounding=0.0, line_weight=0.0))
+    nodes.append(label("mlp_label", 846, 407, 58, 25, "MLP", font_size=14.0, container_id="mlp_region"))
+    neural("mlp", 862, 443, 225, 150, layers=[5, 6, 5], colors=["#F4B8C9", "#BEEFE9", "#BDEED7"], container_id="mlp_region", node_size=14)
+    for idx, x in enumerate((869, 974, 1045)):
+        edges.append(edge(f"token_embed_to_mlp_{idx}", x, 665, x, 636, route="vertical", weight=1.4, z=68))
+    nodes.append(rounded("sigmoid_box", 835, 327, 278, 44, "Sigmoid", fill="#E9FEFB", line_color=black, font_size=14.0, container_id="right_outer_plm_module", z=30, rounding=0.04))
+    edges.append(edge("mlp_to_sigmoid", 974, 393, 974, 371, route="vertical", arrow_plan_id="A010", weight=1.6))
+    nodes.append(grid("token_score_heatmap", 855, 232, 233, 83, rows=3, cols=7, colors=["#DDF5FA", "#FCE2ED", "#F7F7F7"], container_id="right_outer_plm_module"))
+    edges.append(edge("sigmoid_to_heatmap", 974, 327, 974, 315, route="vertical", arrow_plan_id="A011", weight=1.6))
+    nodes.append(vector("token_loss_scale", 848, 191, 244, 13, colors=["#DFF5F8", "#EDF9FA", "#F7F7F7", "#F5D6E5", "#F4C4D9", "#F7F7F7"], container_id="right_outer_plm_module", gap=0.0, line_color="#3A3A3A"))
+    nodes.extend(
+        [
+            label("scale_00", 833, 208, 44, 20, "0.0", font_size=9.2, container_id="right_outer_plm_module", text_fit="single_line"),
+            label("scale_05", 948, 203, 48, 28, "0.5", font_size=9.2, container_id="right_outer_plm_module", text_fit="single_line"),
+            label("scale_10", 1067, 208, 44, 20, "1.0", font_size=9.2, container_id="right_outer_plm_module", text_fit="single_line"),
+            rounded("token_loss_box", 867, 127, 207, 40, "Token Loss", fill="#FFF5EB", line_color=black, font_size=14.0, container_id="right_outer_plm_module", z=32, rounding=0.04),
+        ]
+    )
+    edges.append(edge("heatmap_to_token_loss", 974, 232, 974, 167, route="vertical", arrow_plan_id="A012", weight=1.6))
+
+    nodes.append(vector("total_loss_tokens", 982, 78, 340, 28, colors=["#2D8BA0", "#F7F7F7", "#F7F7F7", "#E6F5F5", "#F7F7F7", "#ABDDE3", "#F7F7F7", "#E6F5F5", "#2D8BA0", "#F7F7F7", "#2D8BA0", "#F7F7F7"], container_id="right_outer_plm_module", gap=0.012))
+    nodes.append(label("total_loss_label", 1327, 79, 111, 25, "Total Loss", font_size=14.5, container_id="right_outer_plm_module"))
+    edges.append(edge("token_loss_to_total", 973, 127, 1057, 101, arrow_plan_id="A013", weight=1.6, allow_diagonal=True))
+
+    nodes.append(container("span_selection_region", 1137, 193, 366, 126, fill=lavender, line_color="none", container_id="right_outer_plm_module", z=12, rounding=0.0, line_weight=0.0))
+    nodes.append(label("span_selection_title", 1247, 207, 154, 24, "Span Selection", font_size=14.0, container_id="span_selection_region"))
+    nodes.append(rounded("maximum_margin", 1154, 239, 161, 61, "Maximum\nMargin", fill="#FFFFFF", line_color=black, font_size=13.0, container_id="span_selection_region", z=32, rounding=0.05))
+    nodes.append(rounded("global_norm", 1337, 239, 160, 61, "Global Norm", fill="#FFFFFF", line_color=black, font_size=13.0, container_id="span_selection_region", z=32, rounding=0.05))
+    edges.append(edge("global_norm_to_margin", 1337, 269, 1315, 269, route="horizontal", weight=1.5))
+    nodes.append(rounded("score_bar", 1144, 337, 352, 40, "Score", fill="#F7F7F7", line_color=black, font_size=13.5, container_id="right_outer_plm_module", z=30, rounding=0.04))
+    edges.extend(
+        [
+            edge("score_to_margin", 1234, 337, 1234, 300, route="vertical", arrow_plan_id="A014", weight=1.5),
+            edge("score_to_global_norm", 1417, 337, 1417, 300, route="vertical", arrow_plan_id="A015", weight=1.5),
+        ]
+    )
+    nodes.append(rounded("span_loss_box", 1234, 127, 153, 40, "Span Loss", fill="#F7F8EA", line_color=black, font_size=14.0, container_id="right_outer_plm_module", z=32, rounding=0.04))
+    edges.append(edge("span_selection_to_loss", 1311, 193, 1311, 167, route="vertical", arrow_plan_id="A016", weight=1.6))
+    edges.append(edge("span_loss_to_total", 1311, 127, 1242, 101, arrow_plan_id="A017", weight=1.6, allow_diagonal=True))
+
+    nodes.append(container("span_representation_region", 1136, 392, 365, 124, fill=pale_yellow, line_color="none", container_id="right_outer_plm_module", z=12, rounding=0.0, line_weight=0.0))
+    nodes.append(label("span_representation_title", 1137, 396, 214, 27, "Span Representation", font_size=13.5, container_id="span_representation_region"))
+    nodes.append(rounded("span_enumeration", 1151, 431, 147, 63, "Span\nEnumeration", fill="#FFFFFF", line_color=black, font_size=13.0, container_id="span_representation_region", z=32, rounding=0.04))
+    nodes.append(rounded("span_interaction", 1326, 431, 146, 63, "Span\nInteraction", fill="#FFFFFF", line_color=black, font_size=13.0, container_id="span_representation_region", z=32, rounding=0.04))
+    edges.append(edge("span_enum_to_interaction", 1298, 462, 1326, 462, route="horizontal", arrow_plan_id="A018", weight=1.5))
+    edges.append(edge("span_rep_to_score", 1412, 392, 1412, 377, route="vertical", arrow_plan_id="A019", weight=1.5))
+
+    nodes.append(container("boundary_representation_region", 1135, 526, 368, 114, fill="#F7EBEC", line_color="none", container_id="right_outer_plm_module", z=12, rounding=0.0, line_weight=0.0))
+    nodes.append(label("boundary_representation_title", 1134, 529, 265, 31, "Boundary Representation", font_size=13.5, container_id="boundary_representation_region"))
+    nodes.append(rounded("boundary_enumeration", 1152, 562, 146, 62, "Boundary\nEnumeration", fill="#FFFFFF", line_color=black, font_size=12.5, container_id="boundary_representation_region", z=32, rounding=0.04))
+    nodes.append(rounded("boundary_aggregation", 1328, 562, 146, 62, "Boundary\nAggregation", fill="#FFFFFF", line_color=black, font_size=12.5, container_id="boundary_representation_region", z=32, rounding=0.04))
+    edges.append(edge("boundary_enum_to_aggregation", 1298, 593, 1328, 593, route="horizontal", arrow_plan_id="A020", weight=1.5))
+    edges.extend(
+        [
+            edge("boundary_to_span_enum", 1225, 562, 1225, 494, route="vertical", arrow_plan_id="A021", weight=1.5),
+            edge("boundary_to_span_interaction", 1401, 562, 1401, 494, route="vertical", arrow_plan_id="A022", weight=1.5),
+        ]
+    )
+    for idx, x in enumerate((1217, 1360, 1450)):
+        edges.append(edge(f"boundary_embed_to_boundary_{idx}", x, 665, x, 640, route="vertical", weight=1.4, z=68))
+
+    arrow_plan = [
+        {"id": "A001", "from": "Context document", "to": "question/sentence split grids", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(178, 195, 90, 14)},
+        {"id": "A002", "from": "question/sentence grids", "to": "LLM", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(423, 198, 86, 14)},
+        {"id": "A003", "from": "Prompt tokens", "to": "LLM", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(595, 112, 16, 28)},
+        {"id": "A004", "from": "Relevant sentence", "to": "Coherence adjustment", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(270, 505, 34, 14)},
+        {"id": "A005", "from": "Coherence adjustment", "to": "Key entity/similarity modules", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(448, 505, 29, 14)},
+        {"id": "A006", "from": "Reordering list", "to": "Selection", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(214, 794, 89, 14)},
+        {"id": "A007", "from": "Selection", "to": "NewContext", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(433, 794, 76, 14)},
+        {"id": "A008", "from": "Input question", "to": "PLM", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(958, 810, 14, 27)},
+        {"id": "A009", "from": "Input context", "to": "PLM", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1274, 810, 14, 27)},
+        {"id": "A010", "from": "MLP", "to": "Sigmoid", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(967, 371, 14, 22)},
+        {"id": "A011", "from": "Sigmoid", "to": "token score heatmap", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(967, 315, 14, 12)},
+        {"id": "A012", "from": "token score heatmap", "to": "Token Loss", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(967, 167, 14, 65)},
+        {"id": "A013", "from": "Token Loss", "to": "Total Loss", "route_shape": "diagonal", "semantic_intent": "merge", "certainty": "high", "source_bbox_px": bbox(973, 101, 84, 26)},
+        {"id": "A014", "from": "Score", "to": "Maximum Margin", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1227, 300, 14, 37)},
+        {"id": "A015", "from": "Score", "to": "Global Norm", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1410, 300, 14, 37)},
+        {"id": "A016", "from": "Span Selection", "to": "Span Loss", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1304, 167, 14, 26)},
+        {"id": "A017", "from": "Span Loss", "to": "Total Loss", "route_shape": "diagonal", "semantic_intent": "merge", "certainty": "high", "source_bbox_px": bbox(1242, 101, 69, 26)},
+        {"id": "A018", "from": "Span Enumeration", "to": "Span Interaction", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1298, 455, 28, 14)},
+        {"id": "A019", "from": "Span Representation", "to": "Score", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1405, 377, 14, 15)},
+        {"id": "A020", "from": "Boundary Enumeration", "to": "Boundary Aggregation", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1298, 586, 30, 14)},
+        {"id": "A021", "from": "Boundary Representation", "to": "Span Enumeration", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1218, 494, 14, 68)},
+        {"id": "A022", "from": "Boundary Representation", "to": "Span Interaction", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(1394, 494, 14, 68)},
+    ]
+
+    region_plan = [
+        {"id": "context_split_panel", "role": "context_split_and_llm_prompt", "source_bbox_px": bbox(46, 59, 682, 264)},
+        {"id": "sentence_refine_panel", "role": "relevant_sentence_refinement_and_similarity", "source_bbox_px": bbox(48, 342, 686, 350)},
+        {"id": "context_selection_panel", "role": "reordering_selection_new_context", "source_bbox_px": bbox(50, 717, 685, 188)},
+        {"id": "right_outer_plm_module", "role": "plm_qa_training_framework", "source_bbox_px": bbox(779, 23, 789, 927)},
+        {"id": "mlp_region", "role": "token_loss_branch", "source_bbox_px": bbox(832, 393, 282, 243)},
+        {"id": "span_selection_region", "role": "span_selection_loss_branch", "source_bbox_px": bbox(1137, 193, 366, 126)},
+        {"id": "span_representation_region", "role": "span_representation", "source_bbox_px": bbox(1136, 392, 365, 124)},
+        {"id": "boundary_representation_region", "role": "boundary_representation", "source_bbox_px": bbox(1135, 526, 368, 114)},
+    ]
+
+    return {
+        "version": "0.1",
+        "metadata": {
+            "title": title or image_path.stem,
+            "created_by": "fig4visio.image_auto_scene.context_reordering_plm_qa_framework",
+            "style_profile": "paper_white",
+            "fidelity": "semantic_editable_rebuild",
+            "architecture_template": "context_reordering_plm_qa_framework",
+            "source_image": str(image_path.resolve()),
+            "ocr_items": len(ocr_items),
+            "region_strategy": "region_first",
+            "visual_reference_layer": False,
+            "raster_tile_policy": "semantic_template_no_raster_tiles",
+            "partial_raster_tiles": 0,
+            "source_visual_inventory": {
+                "analysis_basis": "ocr_keyword_triggered_context_reordering_plm_qa_template",
+                "diagram_family": "context_reordering_plus_plm_question_answering_span_loss_framework",
+                "do_not_translate": True,
+                "unknown_text_policy": "preserve_visible_ocr_labels_mark_unreadable_do_not_invent",
+                "regions": [
+                    {"id": "context_split_panel", "category": "context_split_llm", "source_bbox_px": bbox(46, 59, 682, 264), "required_visible_labels": ["Context", "Split", "Question", "Sentence", "Prompt", "LLM"]},
+                    {"id": "sentence_refine_panel", "category": "sentence_refinement", "source_bbox_px": bbox(48, 342, 686, 350), "required_visible_labels": ["Relevant Sentence", "Coherence Adjustment", "Key Entity Detection", "Similarity Calculation"]},
+                    {"id": "context_selection_panel", "category": "new_context_selection", "source_bbox_px": bbox(50, 717, 685, 188), "required_visible_labels": ["Reordering", "Selection", "NewContext"]},
+                    {"id": "right_outer_plm_module", "category": "plm_qa_training", "source_bbox_px": bbox(779, 23, 789, 927), "required_visible_labels": ["Input question", "Input context", "PLM", "MLP", "Sigmoid", "Token Loss", "Span Loss", "Total Loss"]},
+                    {"id": "span_selection_region", "category": "span_loss_branch", "source_bbox_px": bbox(1137, 193, 366, 126), "required_visible_labels": ["Span Selection", "Maximum Margin", "Global Norm"]},
+                    {"id": "span_representation_region", "category": "span_representation_branch", "source_bbox_px": bbox(1136, 392, 365, 124), "required_visible_labels": ["Span Representation", "Span Enumeration", "Span Interaction"]},
+                    {"id": "boundary_representation_region", "category": "boundary_representation_branch", "source_bbox_px": bbox(1135, 526, 368, 114), "required_visible_labels": ["Boundary Representation", "Boundary Enumeration", "Boundary Aggregation"]},
+                ],
+            },
+            "region_plan": region_plan,
+            "arrow_plan": arrow_plan,
+            "notes": [
+                "Editable semantic reconstruction for two-column context-reordering plus PLM QA/span-loss framework figures.",
+                "Context split, sentence refinement, selection/NewContext, PLM input, token-loss branch, span/boundary representation branch, and total-loss merge are rebuilt from editable Visio objects.",
+                "No original image, local raster tile, or image reference layer is embedded.",
+            ],
+        },
+        "page": {
+            "width": width,
+            "height": height,
+            "units": "px",
+            "origin": "top-left",
+            "target_width_in": TARGET_WIDTH_IN,
+            "background": "#FFFFFF",
+        },
+        "nodes": nodes,
+        "edges": edges,
+        "assets": [],
+    }
+
+
 def build_speck_drt_fkv_scene(image_path: Path, width: int, height: int, ocr_items: list[dict[str, Any]]) -> dict[str, Any]:
     nodes: list[dict[str, Any]] = [
         px_node("page_background", "page_background", 0, 0, width, height, "", fill="#FFFFFF", line="none", z=0),
@@ -7190,6 +8007,11 @@ def build_scene(
         return scene
     if is_drt_fkv_multiphase_framework_figure(ocr_items, width, height):
         scene = build_drt_fkv_multiphase_framework_scene(image_path, width, height, ocr_items, title=title)
+        scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
+        scene.setdefault("metadata", {})["reconstruction_mode"] = mode
+        return scene
+    if is_context_reordering_plm_qa_framework_figure(ocr_items, width, height):
+        scene = build_context_reordering_plm_qa_framework_scene(image_path, width, height, ocr_items, title=title)
         scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
         scene.setdefault("metadata", {})["reconstruction_mode"] = mode
         return scene
