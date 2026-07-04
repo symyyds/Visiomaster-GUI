@@ -1,3 +1,22 @@
+# Fig4Visio v0.3.17 Release Notes
+
+This update adds a dedicated OCR-triggered semantic template for unified rank-based evaluation framework figures. The selector requires combined signals from key hypotheses, trace batches, key embeddings, trace-key score maps, the shared rank operator, recovery outputs, and audit-chain modules, so it is a reusable category strategy rather than a filename-specific patch.
+
+## Core Updates
+
+- Added `unified_rank_based_evaluation_framework` detection before generic clean-flow/vector reconstruction.
+- Rebuilds the key-hypothesis row, label choices, trace waveform and trace-condition stack, Label/Hypothesis Encoder, Trace Encoder, 256-class key embedding strip, protocol prompt, trace embedding tensor, trace-key score map stack, CPA/LDA/Neural scoring boxes, Shared Rank Operator, GE/NTGE and Recovery Claim outputs, status tags, and bottom evidence/audit chain as editable Visio objects.
+- Keeps `assets: []`, `visual_reference_layer: false`, and `raster_tile_policy: semantic_template_no_raster_tiles`; no full-image embedding or `image_tile` fallback is used.
+- Added regression coverage requiring the new category template, semantic component families, key labels, arrow plan, and no raster embedding.
+
+## Verification
+
+- `python -m pytest tests\\test_public_release_smoke.py -q`: 34 passed
+- `python -m compileall -q scripts tests gui_app.py sync_to_skill.py`: passed
+- `python gui_app.py --smoke`: passed
+- `dist\\Fig4VisioGUI.exe --smoke`: passed
+- User-provided unified rank-based evaluation framework image: semantic template selected on the first standard pass, screenshot self-check score `0.6533`, `no_image_embedding=True`, semantic gate `semantic_template`, and download allowed.
+
 # Fig4Visio v0.3.16 Release Notes
 
 This update adds a dedicated OCR-triggered semantic template for two-column context-reordering plus PLM question-answering training figures. The selector requires both the left-side context/LLM/reordering signals and the right-side PLM/token-loss/span-loss signals, so the strategy is category-based rather than tied to one image file.

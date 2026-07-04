@@ -929,6 +929,92 @@ def test_context_reordering_plm_qa_framework_uses_editable_template(tmp_path: Pa
     assert len(scene["edges"]) >= 70
 
 
+def test_unified_rank_based_evaluation_framework_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "unified_rank_based_evaluation_framework.png"
+    Image.new("RGB", (1024, 339), "white").save(source)
+    monkeypatch.setattr(
+        image_auto_scene,
+        "run_ocr",
+        lambda _path: fake_ocr_items([
+            "Unified Rank-based Evaluation Framework",
+            "Key hypotheses:",
+            "Label choices:",
+            "Trace batch, X = {x_i}",
+            "Label / Hypothesis Encoder",
+            "Trace Encoder",
+            "256-class key embeddings",
+            "candidate embedding",
+            "Protocol prompt",
+            "fixed / random / drift",
+            "trace-key score maps",
+            "K = 256",
+            "s_k = score(x,k)",
+            "S in R^n x 256",
+            "Local Scoring",
+            "trace embeddings",
+            "CPA score",
+            "LDA score",
+            "Neural score",
+            "Shared Rank Operator",
+            "rank(k*)",
+            "GE / NTGE Curves",
+            "Recovery Claim",
+            "Detectable",
+            "Recoverable",
+            "Transferable",
+            "Calibratable",
+            "evidence / audit",
+            "Label audit",
+            "CPA stress test",
+            "Seed check",
+            "Drift analysis",
+            "Few-shot calibration",
+        ]),
+    )
+
+    scene = image_auto_scene.build_scene(source, allow_raster_tiles=False, reconstruction_mode="standard")
+    texts = "\n".join(str(node.get("text", "")) for node in scene["nodes"])
+    node_types = [node.get("type") for node in scene["nodes"]]
+
+    assert scene["metadata"]["created_by"] == "fig4visio.image_auto_scene.unified_rank_based_evaluation_framework"
+    assert scene["metadata"]["architecture_template"] == "unified_rank_based_evaluation_framework"
+    assert scene["metadata"]["raster_tile_policy"] == "semantic_template_no_raster_tiles"
+    assert scene["metadata"]["region_strategy"] == "region_first"
+    assert scene["assets"] == []
+    assert all(node.get("type") != "image_tile" for node in scene["nodes"])
+    assert node_types.count("audit_region") >= 6
+    assert node_types.count("trapezoid_node") >= 3
+    assert node_types.count("rounded_process") >= 12
+    assert node_types.count("feature_vector_stack") >= 1
+    assert node_types.count("grid_matrix") >= 1
+    assert node_types.count("tensor_stack") >= 1
+    assert node_types.count("wave_signal") >= 1
+    assert len(scene["metadata"]["arrow_plan"]) >= 24
+    for label in [
+        "Unified Rank-based Evaluation Framework",
+        "Key hypotheses:",
+        "Label choices:",
+        "Trace batch, X = {x_i}",
+        "Label /\nHypothesis\nEncoder",
+        "Trace\nEncoder",
+        "256-class key embeddings",
+        "trace-key score maps",
+        "Local Scoring",
+        "CPA\nscore",
+        "LDA\nscore",
+        "Neural\nscore",
+        "Shared Rank Operator",
+        "GE / NTGE\nCurves",
+        "Recovery Claim",
+        "Label\naudit",
+        "CPA\nstress test",
+        "Seed\ncheck",
+        "Drift\nanalysis",
+        "Few-shot\ncalibration",
+    ]:
+        assert label in texts
+
+
 def test_channel_attention_recalibration_uses_editable_shape_template(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "channel_attention.png"
     Image.new("RGB", (981, 469), "white").save(source)

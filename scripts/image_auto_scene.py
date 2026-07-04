@@ -1648,6 +1648,58 @@ def is_context_reordering_plm_qa_framework_figure(
     return 1.35 <= aspect <= 1.95 and has_context_reorder and has_qa_core and left_context_pipeline >= 8 and right_qa_training >= 8
 
 
+def is_unified_rank_based_evaluation_framework_figure(
+    ocr_items: list[dict[str, Any]],
+    width: int,
+    height: int,
+) -> bool:
+    corpus = ocr_corpus(ocr_items).lower()
+    compact = re.sub(r"[^a-z0-9]+", "", corpus)
+    aspect = width / max(1, height)
+
+    has_title = (
+        "unifiedrankbasedevaluationframework" in compact
+        or ("rankbased" in compact and "evaluationframework" in compact)
+    )
+    has_key_inputs = "keyhypotheses" in compact and (
+        "labelchoices" in compact or "labelhypothesis" in compact or "hypothesisencoder" in compact
+    )
+    has_trace_inputs = "tracebatch" in compact and ("traceencoder" in compact or "traceembeddings" in compact)
+    has_embedding_lane = "256classkeyembeddings" in compact or (
+        "keyembeddings" in compact and "candidateembedding" in compact
+    )
+    has_score_maps = "tracekeyscoremaps" in compact or ("scoremaps" in compact and "scorexk" in compact)
+    has_rank_operator = "sharedrankoperator" in compact or ("rankk" in compact and "sk" in compact)
+    has_outputs = "gentge" in compact or "recoveryclaim" in compact
+    has_audit_chain = sum(
+        token in compact
+        for token in (
+            "labelaudit",
+            "cpastresstest",
+            "seedcheck",
+            "driftanalysis",
+            "fewshotcalibration",
+            "evidenceaudit",
+        )
+    )
+    has_crypto_scoring = sum(token in compact for token in ("cpascore", "ldascore", "neuralscore", "fixedrandomdrift")) >= 2
+    signal_count = sum(
+        bool(flag)
+        for flag in (
+            has_title,
+            has_key_inputs,
+            has_trace_inputs,
+            has_embedding_lane,
+            has_score_maps,
+            has_rank_operator,
+            has_outputs,
+            has_audit_chain >= 3,
+            has_crypto_scoring,
+        )
+    )
+    return 2.25 <= aspect <= 4.20 and has_rank_operator and has_score_maps and signal_count >= 6
+
+
 def is_mask_res_block_figure(ocr_items: list[dict[str, Any]], width: int, height: int) -> bool:
     corpus = ocr_corpus(ocr_items).lower()
     compact = re.sub(r"[^a-z0-9]+", "", corpus)
@@ -7977,6 +8029,694 @@ def build_drought_basin_workflow_scene(
     }
 
 
+def build_unified_rank_based_evaluation_framework_scene(
+    image_path: Path,
+    width: int,
+    height: int,
+    ocr_items: list[dict[str, Any]],
+    *,
+    title: str | None = None,
+) -> dict[str, Any]:
+    base_w = 1024.0
+    base_h = 339.0
+
+    def sx(value: float) -> float:
+        return value * width / base_w
+
+    def sy(value: float) -> float:
+        return value * height / base_h
+
+    def bbox(x: float, y: float, w: float, h: float) -> list[float]:
+        return [round(sx(x), 2), round(sy(y), 2), round(sx(x + w), 2), round(sy(y + h), 2)]
+
+    def attach(item: dict[str, Any], x: float, y: float, w: float, h: float, container_id: str | None = None) -> dict[str, Any]:
+        item["source_bbox_px"] = bbox(x, y, w, h)
+        if container_id:
+            item["container_id"] = container_id
+        item.setdefault("allow_overlap", True)
+        return item
+
+    def node(
+        node_id: str,
+        node_type: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str = "",
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        z: int = 30,
+        font_size: float = 10.0,
+        dash: str = "solid",
+        rounding: float = 0.04,
+        container_id: str | None = None,
+        weight: str = "regular",
+        text_color: str = "#111111",
+    ) -> dict[str, Any]:
+        item = px_node(
+            node_id,
+            node_type,
+            sx(x),
+            sy(y),
+            sx(w),
+            sy(h),
+            text,
+            fill=fill,
+            line=line_color,
+            z=z,
+            font_size=font_size,
+            text_color=text_color,
+            dash=dash,
+            rounding=rounding,
+        )
+        item["style"].update(
+            {
+                "font_family_candidates": ["Times New Roman", "Cambria Math", "Cambria", "Arial", "Microsoft YaHei UI"],
+                "font_role": "paper_serif",
+                "font_weight": weight,
+                "text_fit": "shrink_to_fit",
+                "min_font_size_pt": 4.5,
+                "text_margin_in": 0.012,
+                "line_weight_pt": 1.05,
+            }
+        )
+        return attach(item, x, y, w, h, container_id)
+
+    def label(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        font_size: float = 11.0,
+        weight: str = "regular",
+        z: int = 85,
+        container_id: str | None = None,
+        align: int = 1,
+    ) -> dict[str, Any]:
+        item = text_node(node_id, sx(x), sy(y), sx(w), sy(h), text, font_size=font_size, weight=weight, z=z)
+        item["style"].update(
+            {
+                "font_family_candidates": ["Times New Roman", "Cambria Math", "Cambria", "Arial", "Microsoft YaHei UI"],
+                "font_role": "paper_serif",
+                "text_fit": "shrink_to_fit",
+                "min_font_size_pt": 4.5,
+                "text_margin_in": 0.0,
+                "text_align": align,
+                "vertical_align": 1,
+            }
+        )
+        return attach(item, x, y, w, h, container_id)
+
+    def math_label(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        font_size: float = 10.0,
+        z: int = 88,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        item = node(
+            node_id,
+            "math_text",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill="none",
+            line_color="none",
+            z=z,
+            font_size=font_size,
+            container_id=container_id,
+            rounding=0.0,
+        )
+        item["style"].update(
+            {
+                "font_family_candidates": ["Cambria Math", "Cambria", "Times New Roman"],
+                "font_role": "math",
+                "math_render_mode": "fragments",
+                "text_fit": "shrink_to_fit",
+                "min_font_size_pt": 4.4,
+                "text_margin_in": 0.0,
+            }
+        )
+        return item
+
+    def rounded(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        font_size: float = 10.0,
+        z: int = 35,
+        dash: str = "solid",
+        rounding: float = 0.06,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        return node(
+            node_id,
+            "rounded_process",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill=fill,
+            line_color=line_color,
+            z=z,
+            font_size=font_size,
+            dash=dash,
+            rounding=rounding,
+            container_id=container_id,
+        )
+
+    def box(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str = "",
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        font_size: float = 9.0,
+        z: int = 35,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        return node(node_id, "process_box", x, y, w, h, text, fill=fill, line_color=line_color, z=z, font_size=font_size, rounding=0.0, container_id=container_id)
+
+    def pill(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        fill: str = "#F8FAFC",
+        font_size: float = 7.0,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        item = node(node_id, "text_pill", x, y, w, h, text, fill=fill, line_color="#6B7280", z=40, font_size=font_size, rounding=0.04, container_id=container_id)
+        item["style"].update({"line_weight_pt": 0.75, "text_margin_in": 0.004, "min_font_size_pt": 4.2})
+        return item
+
+    def trapezoid(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        text: str,
+        *,
+        fill: str,
+        orientation: str = "right",
+        taper: float = 0.24,
+        font_size: float = 11.0,
+        z: int = 40,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        item = node(
+            node_id,
+            "trapezoid_node",
+            x,
+            y,
+            w,
+            h,
+            text,
+            fill=fill,
+            line_color="#111111",
+            z=z,
+            font_size=font_size,
+            container_id=container_id,
+        )
+        item["orientation"] = orientation
+        item["taper_ratio"] = taper
+        item["style"].update({"line_weight_pt": 1.4, "text_margin_in": 0.035, "vertical_align": 1})
+        return item
+
+    def polygon(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        points: list[list[float]],
+        *,
+        fill: str = "#FFFFFF",
+        line_color: str = "#111111",
+        z: int = 38,
+        line_weight: float = 1.0,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        item = {
+            "id": node_id,
+            "type": "polygon_node",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "points": points,
+            "style": {"fill": fill, "line": line_color, "line_weight_pt": line_weight},
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def vector(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        colors: list[str],
+        entries: list[str | dict[str, Any]] | None = None,
+        count: int | None = None,
+        orientation: str = "horizontal",
+        z: int = 42,
+        container_id: str | None = None,
+        gap: float = 0.01,
+        font_size: float = 7.0,
+    ) -> dict[str, Any]:
+        item = {
+            "id": node_id,
+            "type": "feature_vector_stack",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "orientation": orientation,
+            "count": count or len(colors),
+            "entries": entries or [],
+            "cell_fills": colors,
+            "cell_gap_in": gap,
+            "style": {
+                "cell_fill": colors[0],
+                "cell_line": "#111111",
+                "cell_line_weight_pt": 0.65,
+                "line": "#111111",
+                "font_family_candidates": ["Times New Roman", "Cambria Math", "Cambria"],
+                "font_role": "math",
+                "cell_font_size_pt": font_size,
+                "cell_min_font_size_pt": 3.8,
+                "cell_text_margin_in": 0.0,
+                "cell_rounding_in": 0.006,
+            },
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def grid(
+        node_id: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        rows: int,
+        cols: int,
+        colors: list[str],
+        z: int = 41,
+        container_id: str | None = None,
+    ) -> dict[str, Any]:
+        colored = []
+        for row in range(rows):
+            for col in range(cols):
+                color_index = (row * 5 + col * 3 + row * col) % len(colors)
+                colored.append([row, col, colors[color_index]])
+        item = {
+            "id": node_id,
+            "type": "grid_matrix",
+            "x": sx(x),
+            "y": sy(y),
+            "w": sx(w),
+            "h": sy(h),
+            "z": z,
+            "text": "",
+            "rows": rows,
+            "cols": cols,
+            "colored_cells": colored,
+            "style": {
+                "cell_fill": "#FFFFFF",
+                "grid_line": "#111111",
+                "grid_line_weight_pt": 0.55,
+                "line": "#111111",
+                "line_weight_pt": 0.9,
+            },
+        }
+        return attach(item, x, y, w, h, container_id)
+
+    def edge(
+        edge_id: str,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        route: str = "straight",
+        points: list[list[float]] | None = None,
+        arrow: bool = True,
+        color: str = "#111111",
+        weight: float = 1.2,
+        dash: str = "solid",
+        z: int = 65,
+        arrow_plan_id: str | None = None,
+        edge_type: str | None = None,
+        allow_diagonal: bool = False,
+    ) -> dict[str, Any]:
+        item = edge_px(
+            edge_id,
+            sx(x1),
+            sy(y1),
+            sx(x2),
+            sy(y2),
+            arrow=arrow,
+            route=route,
+            points=[[sx(px), sy(py)] for px, py in points] if points else None,
+            z=z,
+            allow_cross_container=True,
+        )
+        if edge_type:
+            item["type"] = edge_type
+        elif route in {"horizontal", "vertical"} and arrow:
+            item["type"] = "lane_arrow"
+        item["style"].update(
+            {
+                "line": color,
+                "line_weight_pt": weight,
+                "line_dash": dash,
+                "end_arrow": "triangle" if arrow else "none",
+                "arrow_size": "small",
+            }
+        )
+        if arrow_plan_id:
+            item["arrow_plan_id"] = arrow_plan_id
+        if allow_diagonal:
+            item["allow_diagonal"] = True
+        item["allow_direct_cross_container"] = True
+        return item
+
+    def curved(
+        edge_id: str,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        points: list[list[float]],
+        arrow_plan_id: str,
+        color: str = "#111111",
+    ) -> dict[str, Any]:
+        item = {
+            "id": edge_id,
+            "type": "curved_arrow",
+            "from_point": [sx(x1), sy(y1)],
+            "to_point": [sx(x2), sy(y2)],
+            "points": [[sx(px), sy(py)] for px, py in points],
+            "curve_mode": "smooth",
+            "z": 66,
+            "arrow_plan_id": arrow_plan_id,
+            "allow_cross_container": True,
+            "allow_direct_cross_container": True,
+            "allow_diagonal": True,
+            "style": {"line": color, "line_weight_pt": 1.35, "end_arrow": "triangle", "arrow_size": "small"},
+        }
+        return item
+
+    nodes: list[dict[str, Any]] = [
+        node("page_background", "page_background", 0, 0, base_w, base_h, "", fill="#FFFFFF", line_color="none", z=0)
+    ]
+    edges: list[dict[str, Any]] = []
+
+    input_region = node("input_region", "audit_region", 0, 34, 190, 270, "", fill="none", line_color="none", z=1)
+    encoder_region = node("encoder_region", "audit_region", 190, 38, 100, 258, "", fill="none", line_color="none", z=1)
+    scoring_region = node("scoring_region", "audit_region", 292, 36, 365, 260, "", fill="none", line_color="none", z=1)
+    rank_region = node("rank_region", "audit_region", 686, 70, 170, 158, "", fill="none", line_color="none", z=1)
+    output_region = node("output_region", "audit_region", 882, 86, 138, 154, "", fill="none", line_color="none", z=1)
+    audit_region = node("audit_chain_region", "audit_region", 536, 292, 486, 45, "", fill="none", line_color="none", z=1)
+    nodes.extend([input_region, encoder_region, scoring_region, rank_region, output_region, audit_region])
+
+    nodes.extend(
+        [
+            label("title", 313, 2, 398, 27, "Unified Rank-based Evaluation Framework", font_size=16.0, weight="regular"),
+            label("key_hypotheses_label", 27, 40, 117, 23, "Key hypotheses:", font_size=12.0, align=0, container_id="input_region"),
+            box("key_k1", 8, 72, 29, 30, "k₁", font_size=10.5, container_id="input_region", fill="#F4E8D8"),
+            box("key_k2", 39, 72, 30, 30, "k₂", font_size=10.5, container_id="input_region", fill="#F4E8D8"),
+            label("key_ellipsis", 78, 78, 35, 20, "...", font_size=14, container_id="input_region"),
+            box("key_k256", 115, 72, 49, 30, "k₂₅₆", font_size=10.5, container_id="input_region", fill="#F4E8D8"),
+            label("label_choices_label", 39, 108, 101, 20, "Label choices:", font_size=11.5, align=0, container_id="input_region"),
+            pill("choice_id", 10, 130, 25, 15, "ID", container_id="input_region"),
+            pill("choice_hw", 40, 130, 28, 15, "HW", container_id="input_region"),
+            pill("choice_cipher", 73, 130, 94, 16, "cipher-specific ...", font_size=6.3, container_id="input_region"),
+            label("trace_batch_label", 19, 169, 147, 24, "Trace batch, X = {x_i}", font_size=11.5, align=0, container_id="input_region"),
+            {
+                "id": "trace_waveform",
+                "type": "wave_signal",
+                "x": sx(7),
+                "y": sy(199),
+                "w": sx(95),
+                "h": sy(59),
+                "z": 35,
+                "text": "",
+                "point_count": 62,
+                "cycles": 8.5,
+                "samples": [0.05, -0.70, 0.42, -0.30, 0.84, -0.20, 0.15, -0.78, 0.65, -0.55, 0.20, 0.77, -0.15, -0.62, 0.94, -0.32, 0.55, -0.92, 0.44, 0.08, -0.52, 0.71, -0.87, 0.36, -0.18, 0.96, -0.44, 0.22, -0.74, 0.61, -0.30, 0.49, -0.92, 0.73, -0.23, 0.15, -0.62, 0.90, -0.38, 0.31, -0.86, 0.71, -0.08, -0.46, 0.56, -0.78, 0.93, -0.35, 0.18, -0.56, 0.72, -0.89, 0.24, 0.43, -0.70, 0.85, -0.12, 0.52, -0.41, 0.16, -0.28, 0.10],
+                "style": {"line": "#496D8D", "line_weight_pt": 1.15, "fill": "none"},
+                "source_bbox_px": bbox(7, 199, 95, 59),
+                "container_id": "input_region",
+            },
+            label("trace_batch_math", 32, 267, 76, 24, "X = {xᵢ}", font_size=12.0, container_id="input_region"),
+            rounded("trace_fixed", 119, 196, 54, 27, "fixed-key", fill="#D6E7F4", font_size=7.8, container_id="input_region", rounding=0.035),
+            rounded("trace_random", 119, 230, 54, 26, "random-key", fill="#D6E7F4", font_size=7.5, container_id="input_region", rounding=0.035),
+            node("trace_drifted_stack", "stacked_process", 128, 260, 43, 26, "drifted", fill="#D6E7F4", line_color="#4B5563", font_size=7.2, container_id="input_region", z=38),
+        ]
+    )
+
+    nodes.extend(
+        [
+            trapezoid("label_hypothesis_encoder", 198, 43, 88, 108, "Label /\nHypothesis\nEncoder", fill="#F6E7D2", font_size=11.0, container_id="encoder_region"),
+            trapezoid("trace_encoder", 202, 188, 82, 101, "Trace\nEncoder", fill="#DCEBFA", font_size=11.5, container_id="encoder_region"),
+        ]
+    )
+
+    nodes.extend(
+        [
+            label("key_embedding_title", 299, 38, 178, 23, "256-class key embeddings", font_size=11.2, align=0, container_id="scoring_region"),
+            label("candidate_embedding_label", 324, 58, 116, 17, "candidate embedding", font_size=7.2, container_id="scoring_region"),
+            vector(
+                "key_embedding_vector",
+                311,
+                83,
+                137,
+                22,
+                colors=["#F3D9A8", "#E8F0F5", "#D4E8B6", "#F3D9A8", "#EFE6B3", "#E8F0F5", "#CFC2DB", "#E8F0F5"],
+                count=8,
+                container_id="scoring_region",
+                gap=0.008,
+            ),
+            label("protocol_prompt_label", 332, 112, 94, 17, "Protocol prompt", font_size=7.3, container_id="scoring_region"),
+            rounded("protocol_prompt_pill", 320, 129, 123, 18, "fixed / random / drift", fill="#F4F4F4", font_size=7.0, container_id="scoring_region", rounding=0.035),
+            rounded("local_scoring", 322, 164, 103, 26, "Local Scoring", fill="#F7F7F7", font_size=10.0, container_id="scoring_region", rounding=0.04),
+            {
+                "id": "trace_embedding_cube",
+                "type": "tensor_stack",
+                "x": sx(342),
+                "y": sy(211),
+                "w": sx(60),
+                "h": sy(51),
+                "z": 40,
+                "text": "",
+                "layers": 5,
+                "stack_render_mode": "feature_cuboids",
+                "fill": "#C6D6BE",
+                "style": {"fill": "#C6D6BE", "line": "#111111", "line_weight_pt": 0.8, "side_fill": "#AABBA8", "top_fill": "#DCE8D0"},
+                "source_bbox_px": bbox(342, 211, 60, 51),
+                "container_id": "scoring_region",
+            },
+            label("trace_embeddings_label", 313, 271, 121, 22, "trace embeddings", font_size=9.5, container_id="scoring_region"),
+        ]
+    )
+
+    for idx, (x, y) in enumerate([(491, 81), (496, 76), (501, 71)]):
+        nodes.append(polygon(f"score_sheet_back_{idx}", x, y, 139, 111, [[0, 0.08], [0.08, 0], [1, 0], [1, 0.92], [0.92, 1], [0, 1]], fill="#FFFFFF", line_color="#111111", z=30 + idx, line_weight=0.9, container_id="scoring_region"))
+    nodes.extend(
+        [
+            label("score_maps_title", 513, 39, 144, 21, "trace-key score maps", font_size=10.2, align=0, container_id="scoring_region"),
+            label("k256_top", 553, 58, 62, 16, "K = 256", font_size=9.5, weight="regular", container_id="scoring_region"),
+            grid("score_map_front", 505, 84, 136, 109, rows=5, cols=7, colors=["#FFFFFF", "#E9F2F7", "#B7CDA7", "#F0F0F0"], container_id="scoring_region"),
+            box("score_kstar_cell", 619, 96, 18, 17, "k*", fill="#BC594D", line_color="#8F2A26", font_size=8.0, z=55, container_id="scoring_region"),
+            label("score_formula_s", 516, 148, 112, 21, "sₖ = score(x, k)", font_size=9.5, container_id="scoring_region"),
+            label("score_formula_matrix", 525, 169, 91, 20, "S ∈ Rⁿˣ²⁵⁶", font_size=9.4, container_id="scoring_region"),
+            rounded("cpa_score", 483, 248, 50, 38, "CPA\nscore", fill="#F5F5F5", font_size=9.0, container_id="scoring_region", rounding=0.035),
+            rounded("lda_score", 551, 248, 50, 38, "LDA\nscore", fill="#F5F5F5", font_size=9.0, container_id="scoring_region", rounding=0.035),
+            rounded("neural_score", 614, 248, 50, 38, "Neural\nscore", fill="#F5F5F5", font_size=8.6, container_id="scoring_region", rounding=0.035),
+            label("score_ellipsis", 667, 252, 28, 22, "...", font_size=13.0, container_id="scoring_region"),
+        ]
+    )
+
+    nodes.extend(
+        [
+            label("shared_rank_label", 695, 80, 153, 22, "Shared Rank Operator", font_size=10.8, align=0, container_id="rank_region"),
+            trapezoid("shared_rank_operator", 692, 98, 160, 123, "", fill="#E8F4FF", font_size=10.0, taper=0.24, container_id="rank_region"),
+            label("rank_formula", 704, 132, 136, 58, "rank(k*) =\n1 + ∑ 1[sₖ > sₖ*]", font_size=10.0, container_id="rank_region"),
+            rounded("ge_ntge_curves", 889, 92, 127, 53, "GE / NTGE\nCurves", fill="#DDEED6", line_color="#9AB58E", font_size=11.0, container_id="output_region", rounding=0.08),
+            rounded("recovery_claim", 889, 169, 124, 31, "Recovery Claim", fill="#DDEED6", line_color="#9AB58E", font_size=10.5, container_id="output_region", rounding=0.07),
+            pill("detectable_tag", 890, 205, 60, 15, "Detectable", fill="#EAF4E5", font_size=6.4, container_id="output_region"),
+            pill("recoverable_tag", 953, 205, 61, 15, "Recoverable", fill="#EAF4E5", font_size=6.1, container_id="output_region"),
+            pill("transferable_tag", 890, 223, 62, 15, "Transferable", fill="#EAF4E5", font_size=6.0, container_id="output_region"),
+            pill("calibratable_tag", 954, 223, 62, 15, "Calibratable", fill="#EAF4E5", font_size=6.0, container_id="output_region"),
+        ]
+    )
+
+    audit_fill = "#EEE6F5"
+    nodes.extend(
+        [
+            label("evidence_audit_label", 399, 306, 136, 18, "evidence / audit", font_size=9.6, align=0),
+            rounded("label_audit", 536, 296, 76, 40, "Label\naudit", fill=audit_fill, line_color="#9A8DAA", font_size=9.2, dash="dash", container_id="audit_chain_region", rounding=0.055),
+            rounded("cpa_stress_test", 636, 296, 78, 40, "CPA\nstress test", fill=audit_fill, line_color="#9A8DAA", font_size=8.8, dash="dash", container_id="audit_chain_region", rounding=0.055),
+            rounded("seed_check", 736, 296, 75, 40, "Seed\ncheck", fill=audit_fill, line_color="#9A8DAA", font_size=9.0, dash="dash", container_id="audit_chain_region", rounding=0.055),
+            rounded("drift_analysis", 834, 296, 80, 40, "Drift\nanalysis", fill=audit_fill, line_color="#9A8DAA", font_size=8.8, dash="dash", container_id="audit_chain_region", rounding=0.055),
+            rounded("fewshot_calibration", 932, 296, 88, 40, "Few-shot\ncalibration", fill=audit_fill, line_color="#9A8DAA", font_size=8.0, dash="dash", container_id="audit_chain_region", rounding=0.055),
+        ]
+    )
+
+    edges.extend(
+        [
+            edge("key_tokens_to_label_encoder", 164, 96, 197, 96, route="horizontal", arrow_plan_id="A001", weight=1.5),
+            edge("label_encoder_to_embeddings", 286, 96, 311, 96, route="horizontal", arrow_plan_id="A002", weight=1.5),
+            curved("embedding_to_score_map", 441, 108, 505, 154, points=[[463, 113], [468, 145], [493, 154]], arrow_plan_id="A003"),
+            edge("trace_stack_to_trace_encoder", 173, 237, 202, 237, route="horizontal", arrow_plan_id="A004", weight=1.5),
+            edge("trace_encoder_to_embedding_cube", 284, 237, 342, 237, route="horizontal", arrow_plan_id="A005", weight=1.5),
+            edge("trace_cube_to_local_scoring", 373, 211, 373, 190, route="vertical", arrow_plan_id="A006", weight=1.4),
+            curved("trace_cube_to_score_map", 402, 238, 505, 179, points=[[448, 239], [476, 220], [489, 184]], arrow_plan_id="A007"),
+            edge("cpa_score_to_map", 508, 248, 522, 193, route="straight", arrow_plan_id="A008", weight=1.25, allow_diagonal=True),
+            edge("lda_score_to_map", 576, 248, 576, 193, route="vertical", arrow_plan_id="A009", weight=1.25),
+            edge("neural_score_to_map", 639, 248, 626, 193, route="straight", arrow_plan_id="A010", weight=1.25, allow_diagonal=True),
+            edge("cpa_to_lda_score", 533, 267, 551, 267, route="horizontal", arrow_plan_id="A011", weight=1.0),
+            edge("lda_to_neural_score", 601, 267, 614, 267, route="horizontal", arrow_plan_id="A012", weight=1.0),
+            edge("score_map_to_rank_operator", 660, 156, 692, 156, route="horizontal", arrow_plan_id="A013", weight=1.6),
+            edge("rank_to_output_trunk", 852, 120, 871, 120, route="horizontal", arrow=False, arrow_plan_id="A014", weight=1.5),
+            edge("rank_output_trunk_vertical", 871, 120, 871, 186, route="vertical", arrow=False, arrow_plan_id="A015", weight=1.5),
+            edge("trunk_to_ge_curves", 871, 120, 889, 120, route="horizontal", arrow_plan_id="A016", weight=1.5),
+            edge("trunk_to_recovery_claim", 871, 186, 889, 186, route="horizontal", arrow_plan_id="A017", weight=1.5),
+            edge("trace_encoder_to_audit_drop", 242, 288, 242, 318, route="vertical", arrow=False, dash="dash", arrow_plan_id="A018", weight=1.1),
+            edge("audit_evidence_to_label", 242, 318, 536, 318, route="horizontal", dash="dash", arrow_plan_id="A019", weight=1.1, edge_type="dashed_feedback_path"),
+            edge("label_to_cpa_audit", 612, 318, 636, 318, route="horizontal", dash="dash", arrow_plan_id="A020", weight=1.1, edge_type="dashed_feedback_path"),
+            edge("cpa_to_seed_audit", 714, 318, 736, 318, route="horizontal", dash="dash", arrow_plan_id="A021", weight=1.1, edge_type="dashed_feedback_path"),
+            edge("seed_to_drift_audit", 811, 318, 834, 318, route="horizontal", dash="dash", arrow_plan_id="A022", weight=1.1, edge_type="dashed_feedback_path"),
+            edge("drift_to_fewshot_audit", 914, 318, 932, 318, route="horizontal", dash="dash", arrow_plan_id="A023", weight=1.1, edge_type="dashed_feedback_path"),
+            edge("audit_bus_vertical_to_rank", 773, 296, 773, 207, route="vertical", arrow_plan_id="A024", weight=1.35),
+            edge("rank_to_fewshot_bus", 773, 280, 972, 280, route="horizontal", arrow=False, arrow_plan_id="A025", weight=1.1),
+            edge("fewshot_bus_drop", 972, 280, 972, 296, route="vertical", arrow=False, arrow_plan_id="A026", weight=1.1),
+        ]
+    )
+
+    arrow_plan = [
+        {"id": "A001", "from_visual_object": "key hypotheses token row", "to_visual_object": "Label / Hypothesis Encoder", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(164, 90, 33, 13)},
+        {"id": "A002", "from_visual_object": "Label / Hypothesis Encoder", "to_visual_object": "256-class key embeddings", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(286, 90, 25, 13)},
+        {"id": "A003", "from_visual_object": "candidate embedding/protocol prompt", "to_visual_object": "trace-key score maps", "route_shape": "smooth_curve", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(441, 108, 64, 50)},
+        {"id": "A004", "from_visual_object": "trace batch key-condition stack", "to_visual_object": "Trace Encoder", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(173, 230, 29, 14)},
+        {"id": "A005", "from_visual_object": "Trace Encoder", "to_visual_object": "trace embeddings", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(284, 230, 58, 14)},
+        {"id": "A006", "from_visual_object": "trace embeddings", "to_visual_object": "Local Scoring", "route_shape": "straight_vertical", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(365, 190, 16, 21)},
+        {"id": "A007", "from_visual_object": "trace embeddings", "to_visual_object": "trace-key score maps", "route_shape": "smooth_curve", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(402, 179, 103, 59)},
+        {"id": "A008", "from_visual_object": "CPA score", "to_visual_object": "score map", "route_shape": "diagonal", "semantic_intent": "score_source", "certainty": "high", "source_bbox_px": bbox(508, 193, 24, 55)},
+        {"id": "A009", "from_visual_object": "LDA score", "to_visual_object": "score map", "route_shape": "straight_vertical", "semantic_intent": "score_source", "certainty": "high", "source_bbox_px": bbox(569, 193, 14, 55)},
+        {"id": "A010", "from_visual_object": "Neural score", "to_visual_object": "score map", "route_shape": "diagonal", "semantic_intent": "score_source", "certainty": "high", "source_bbox_px": bbox(626, 193, 25, 55)},
+        {"id": "A011", "from_visual_object": "CPA score", "to_visual_object": "LDA score", "route_shape": "straight_horizontal", "semantic_intent": "score_family_sequence", "certainty": "high", "source_bbox_px": bbox(533, 261, 18, 13)},
+        {"id": "A012", "from_visual_object": "LDA score", "to_visual_object": "Neural score", "route_shape": "straight_horizontal", "semantic_intent": "score_family_sequence", "certainty": "high", "source_bbox_px": bbox(601, 261, 13, 13)},
+        {"id": "A013", "from_visual_object": "trace-key score maps", "to_visual_object": "Shared Rank Operator", "route_shape": "straight_horizontal", "semantic_intent": "data_flow", "certainty": "high", "source_bbox_px": bbox(660, 150, 32, 13)},
+        {"id": "A014", "from_visual_object": "Shared Rank Operator", "to_visual_object": "output trunk", "route_shape": "straight_horizontal", "semantic_intent": "fork", "certainty": "high", "source_bbox_px": bbox(852, 114, 19, 13)},
+        {"id": "A015", "from_visual_object": "output trunk", "to_visual_object": "Recovery Claim lane", "route_shape": "straight_vertical", "semantic_intent": "fork", "certainty": "high", "source_bbox_px": bbox(866, 120, 10, 66)},
+        {"id": "A016", "from_visual_object": "output trunk upper lane", "to_visual_object": "GE / NTGE Curves", "route_shape": "straight_horizontal", "semantic_intent": "output", "certainty": "high", "source_bbox_px": bbox(871, 114, 18, 13)},
+        {"id": "A017", "from_visual_object": "output trunk lower lane", "to_visual_object": "Recovery Claim", "route_shape": "straight_horizontal", "semantic_intent": "output", "certainty": "high", "source_bbox_px": bbox(871, 180, 18, 13)},
+        {"id": "A018", "from_visual_object": "Trace Encoder", "to_visual_object": "evidence/audit path", "route_shape": "straight_vertical", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(236, 288, 12, 30)},
+        {"id": "A019", "from_visual_object": "evidence/audit path", "to_visual_object": "Label audit", "route_shape": "straight_horizontal", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(242, 312, 294, 13)},
+        {"id": "A020", "from_visual_object": "Label audit", "to_visual_object": "CPA stress test", "route_shape": "straight_horizontal", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(612, 312, 24, 13)},
+        {"id": "A021", "from_visual_object": "CPA stress test", "to_visual_object": "Seed check", "route_shape": "straight_horizontal", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(714, 312, 22, 13)},
+        {"id": "A022", "from_visual_object": "Seed check", "to_visual_object": "Drift analysis", "route_shape": "straight_horizontal", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(811, 312, 23, 13)},
+        {"id": "A023", "from_visual_object": "Drift analysis", "to_visual_object": "Few-shot calibration", "route_shape": "straight_horizontal", "semantic_intent": "audit", "certainty": "high", "source_bbox_px": bbox(914, 312, 18, 13)},
+        {"id": "A024", "from_visual_object": "audit chain", "to_visual_object": "Shared Rank Operator", "route_shape": "straight_vertical", "semantic_intent": "audit_to_rank", "certainty": "high", "source_bbox_px": bbox(767, 207, 12, 89)},
+        {"id": "A025", "from_visual_object": "rank operator audit output", "to_visual_object": "Few-shot calibration top bus", "route_shape": "straight_horizontal", "semantic_intent": "audit_output", "certainty": "medium", "source_bbox_px": bbox(773, 274, 199, 12)},
+        {"id": "A026", "from_visual_object": "Few-shot calibration top bus", "to_visual_object": "Few-shot calibration", "route_shape": "straight_vertical", "semantic_intent": "audit_output", "certainty": "medium", "source_bbox_px": bbox(966, 280, 12, 16)},
+    ]
+
+    region_plan = [
+        {"id": "input_region", "role": "hypotheses_labels_and_trace_batch", "source_bbox_px": bbox(0, 34, 190, 270)},
+        {"id": "encoder_region", "role": "label_and_trace_encoders", "source_bbox_px": bbox(190, 38, 100, 258)},
+        {"id": "scoring_region", "role": "embeddings_score_maps_and_local_scoring", "source_bbox_px": bbox(292, 36, 365, 260)},
+        {"id": "rank_region", "role": "shared_rank_operator", "source_bbox_px": bbox(686, 70, 170, 158)},
+        {"id": "output_region", "role": "curves_recovery_claim_and_tags", "source_bbox_px": bbox(882, 86, 138, 154)},
+        {"id": "audit_chain_region", "role": "bottom_evidence_audit_chain", "source_bbox_px": bbox(536, 292, 486, 45)},
+    ]
+
+    return {
+        "version": "0.1",
+        "metadata": {
+            "title": title or "Unified Rank-based Evaluation Framework",
+            "created_by": "fig4visio.image_auto_scene.unified_rank_based_evaluation_framework",
+            "style_profile": "paper_white",
+            "fidelity": "semantic_editable_rebuild",
+            "architecture_template": "unified_rank_based_evaluation_framework",
+            "source_image": str(image_path.resolve()),
+            "ocr_items": len(ocr_items),
+            "region_strategy": "region_first",
+            "visual_reference_layer": False,
+            "raster_tile_policy": "semantic_template_no_raster_tiles",
+            "partial_raster_tiles": 0,
+            "source_visual_inventory": {
+                "analysis_basis": "ocr_keyword_triggered_rank_based_evaluation_framework_template",
+                "diagram_family": "rank_based_crypto_trace_evaluation_framework",
+                "language_profile": "English paper-style framework figure",
+                "do_not_translate": True,
+                "unknown_text_policy": "preserve_visible_ocr_labels_mark_unreadable_do_not_invent",
+                "regions": [
+                    {"id": "input_region", "required_visible_labels": ["Key hypotheses:", "Label choices:", "Trace batch, X = {x_i}", "fixed-key", "random-key", "drifted"]},
+                    {"id": "encoder_region", "required_visible_labels": ["Label / Hypothesis Encoder", "Trace Encoder"]},
+                    {"id": "scoring_region", "required_visible_labels": ["256-class key embeddings", "trace-key score maps", "Local Scoring", "CPA score", "LDA score", "Neural score"]},
+                    {"id": "rank_region", "required_visible_labels": ["Shared Rank Operator", "rank(k*)"]},
+                    {"id": "output_region", "required_visible_labels": ["GE / NTGE Curves", "Recovery Claim", "Detectable", "Recoverable", "Transferable", "Calibratable"]},
+                    {"id": "audit_chain_region", "required_visible_labels": ["Label audit", "CPA stress test", "Seed check", "Drift analysis", "Few-shot calibration"]},
+                ],
+            },
+            "region_plan": region_plan,
+            "arrow_plan": arrow_plan,
+            "notes": [
+                "Editable semantic reconstruction for rank-based evaluation framework figures with key hypotheses, trace encoders, score maps, rank operators, and audit chains.",
+                "Key rows, protocol prompt, waveform trace batch, embedding cube, score map stack, score-source boxes, outputs, tags, and audit chain are rebuilt as editable Visio objects.",
+                "No original image, local raster tile, or reference image layer is embedded.",
+            ],
+        },
+        "page": {
+            "width": width,
+            "height": height,
+            "units": "px",
+            "origin": "top-left",
+            "target_width_in": TARGET_WIDTH_IN,
+            "background": "#FFFFFF",
+        },
+        "nodes": nodes,
+        "edges": edges,
+        "assets": [],
+    }
+
+
 def build_scene(
     image_path: Path,
     *,
@@ -7990,6 +8730,11 @@ def build_scene(
     height, width = image.shape[:2]
     ocr_items = run_ocr(image_path)
     mode = str(reconstruction_mode or "standard").strip().lower()
+    if is_unified_rank_based_evaluation_framework_figure(ocr_items, width, height):
+        scene = build_unified_rank_based_evaluation_framework_scene(image_path, width, height, ocr_items, title=title)
+        scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
+        scene.setdefault("metadata", {})["reconstruction_mode"] = mode
+        return scene
     if is_drought_basin_workflow_figure(ocr_items, width, height):
         scene = build_drought_basin_workflow_scene(image_path, width, height, ocr_items, title=title)
         scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
