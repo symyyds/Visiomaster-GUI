@@ -837,6 +837,80 @@ def test_drt_fkv_multiphase_framework_uses_editable_template(tmp_path: Path, mon
     assert len(scene["edges"]) >= 25
 
 
+def test_full_key_recovery_drt_fkv_evidence_chain_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "full_key_recovery_drt_fkv_evidence_chain.png"
+    Image.new("RGB", (1024, 765), "white").save(source)
+    monkeypatch.setattr(
+        image_auto_scene,
+        "run_ocr",
+        lambda _path: fake_ocr_items([
+            "Unified Full-Key Recovery and DRT-FKV",
+            "1. Attack Protocol & Target Construction",
+            "SPECK-32/64 Implementations",
+            "Power traces X(t)",
+            "Round-state reconstruction",
+            "Eight target bytes",
+            "Leave-one-key-out",
+            "Unseen-key evaluation protocol",
+            "2. Local Candidate-Scoring Engines",
+            "A. IS/MPOI-CPA",
+            "B. Second-order CPA",
+            "C. SCP-DL-SCA",
+            "Unified byte-candidate scores",
+            "256 candidates per byte",
+            "3. Unified Full-Key Recovery + FKV",
+            "Candidate fusion / bounded search",
+            "Inverse key schedule (InvKS)",
+            "64-bit master-key candidates",
+            "Full-Key Verification",
+            "Verified 64-bit Master Key",
+            "Full-key success",
+            "DRT-FKV Evidence Chain",
+            "D - Detectability",
+            "R - Recoverability",
+            "T - Transferability",
+            "Cross-key transfer",
+        ]),
+    )
+
+    scene = image_auto_scene.build_scene(source, title="original", allow_raster_tiles=False, reconstruction_mode="standard")
+    texts = "\n".join(str(node.get("text", "")) for node in scene["nodes"])
+    node_types = [node.get("type") for node in scene["nodes"]]
+
+    assert scene["metadata"]["created_by"] == "fig4visio.image_auto_scene.full_key_recovery_drt_fkv_evidence_chain"
+    assert scene["metadata"]["architecture_template"] == "full_key_recovery_drt_fkv_evidence_chain"
+    assert scene["metadata"]['title'] == "Unified Full-Key Recovery and DRT-FKV"
+    assert next(node for node in scene["nodes"] if node.get("id") == "figure_title")["text"] == "Unified Full-Key Recovery and DRT-FKV"
+    assert scene["metadata"]["raster_tile_policy"] == "semantic_template_no_raster_tiles"
+    assert scene["metadata"]["region_strategy"] == "region_first"
+    assert scene["assets"] == []
+    assert all(node.get("type") != "image_tile" for node in scene["nodes"])
+    assert len(scene["nodes"]) >= 140
+    assert node_types.count("group_container") >= 12
+    assert node_types.count("rounded_process") >= 20
+    assert node_types.count("feature_vector_stack") >= 8
+    assert node_types.count("wave_signal") >= 4
+    assert node_types.count("stacked_process") >= 4
+    for label in [
+        "Unified Full-Key Recovery and DRT-FKV",
+        "1. Attack Protocol & Target Construction",
+        "SPECK-32/64\nImplementations",
+        "Round-state\nreconstruction",
+        "2. Local Candidate-Scoring Engines",
+        "Unified\nbyte-candidate scores",
+        "3. Unified Full-Key Recovery + FKV",
+        "Candidate fusion /\nbounded search",
+        "Full-Key Verification",
+        "Verified\n64-bit\nMaster Key",
+        "DRT-FKV Evidence Chain",
+        "D - Detectability",
+        "R - Recoverability",
+        "T - Transferability",
+    ]:
+        assert label in texts
+    assert len(scene["edges"]) >= 55
+
+
 def test_context_reordering_plm_qa_framework_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "context_reordering_plm_qa.png"
     Image.new("RGB", (1592, 982), "white").save(source)

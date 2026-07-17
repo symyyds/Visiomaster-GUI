@@ -1,3 +1,21 @@
+# Fig4Visio v0.3.18 Release Notes
+
+This update adds a dedicated OCR-triggered semantic reconstruction template for vertically layered Unified Full-Key Recovery and DRT-FKV evidence-chain figures. Detection requires the combined attack-protocol, local-scoring, byte-candidate, FKV, and D/R/T evidence-chain signals, so it is category-based rather than filename-specific.
+
+## Core Updates
+
+- Added `full_key_recovery_drt_fkv_evidence_chain` detection before the legacy SPECK/DRT fallback and the older wide multi-phase DRT-FKV template.
+- Rebuilds attack protocol and target construction, three local candidate-scoring engines, unified byte-candidate scores, ranked byte lists, low/high fusion, bounded candidate search, inverse key scheduling, 64-bit master-key candidates, held-out full-key verification, pass/fail routing, and the Detectability/Recoverability/Transferability evidence chain as editable Visio objects.
+- Keeps `assets: []`, `visual_reference_layer: false`, and `raster_tile_policy: semantic_template_no_raster_tiles`; no source image or local raster tile is embedded.
+- Added regression coverage for the dedicated category, semantic component counts, key labels, edge density, and the no-raster contract.
+- Preserves the source-visible category title when the GUI stages the input as `source/original.png`, preventing the temporary filename `original` from replacing the diagram heading.
+
+## Verification
+
+- `python -m pytest tests\test_public_release_smoke.py -q`: 35 passed
+- `python -m compileall -q scripts tests gui_app.py sync_to_skill.py`: passed
+- `dist\Fig4VisioGUI.exe --smoke`: passed
+- User-provided full-key recovery/DRT-FKV image: first standard pass selected the semantic template, created 149 editable nodes and 63 connectors, screenshot self-check score `0.7082`, `no_image_embedding=True`, semantic gate `semantic_template`, and download allowed.
 # Fig4Visio v0.3.17 Release Notes
 
 This update adds a dedicated OCR-triggered semantic template for unified rank-based evaluation framework figures. The selector requires combined signals from key hypotheses, trace batches, key embeddings, trace-key score maps, the shared rank operator, recovery outputs, and audit-chain modules, so it is a reusable category strategy rather than a filename-specific patch.

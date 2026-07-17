@@ -14,6 +14,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from full_key_recovery_drt_fkv_template import build_full_key_recovery_drt_fkv_evidence_chain_scene
+
 
 TARGET_WIDTH_IN = 13.333
 _RAPIDOCR_ENGINE: Any | None = None
@@ -1587,6 +1589,58 @@ def is_drt_fkv_multiphase_framework_figure(
         and has_drt_output
         and has_speck_fkv
         and signal_count >= 8
+    )
+
+
+def is_full_key_recovery_drt_fkv_evidence_chain_figure(
+    ocr_items: list[dict[str, Any]],
+    width: int,
+    height: int,
+) -> bool:
+    corpus = ocr_corpus(ocr_items).lower()
+    compact = re.sub(r"[^a-z0-9]+", "", corpus)
+    aspect = width / max(1, height)
+
+    has_title = "unifiedfullkeyrecoveryanddrtfkv" in compact or (
+        "fullkeyrecovery" in compact and "drtfkv" in compact
+    )
+    has_attack_panel = "attackprotocoltargetconstruction" in compact or (
+        "roundstatereconstruction" in compact and "targetbytes" in compact
+    )
+    has_scoring_panel = "localcandidatescoringengines" in compact and sum(
+        token in compact for token in ("ismpoicpa", "secondordercpa", "scpdlsca")
+    ) >= 2
+    has_candidate_scores = "unifiedbytecandidatescores" in compact or (
+        "bytecandidatescores" in compact and "256candidatesperbyte" in compact
+    )
+    has_fkv_chain = "fullkeyverification" in compact and (
+        "inversekeyschedule" in compact or "invks" in compact
+    ) and ("verified64bitmasterkey" in compact or "fullkeysuccess" in compact)
+    has_evidence_chain = "drtfkvevidencechain" in compact and sum(
+        token in compact for token in ("detectability", "recoverability", "transferability")
+    ) >= 3
+    has_transfer_protocol = "leaveonekeyout" in compact and (
+        "unseenkey" in compact or "crosskey" in compact
+    )
+    signal_count = sum(
+        bool(flag)
+        for flag in (
+            has_title,
+            has_attack_panel,
+            has_scoring_panel,
+            has_candidate_scores,
+            has_fkv_chain,
+            has_evidence_chain,
+            has_transfer_protocol,
+        )
+    )
+    return (
+        1.10 <= aspect <= 1.60
+        and has_title
+        and has_scoring_panel
+        and has_fkv_chain
+        and has_evidence_chain
+        and signal_count >= 6
     )
 
 
@@ -8730,6 +8784,11 @@ def build_scene(
     height, width = image.shape[:2]
     ocr_items = run_ocr(image_path)
     mode = str(reconstruction_mode or "standard").strip().lower()
+    if is_full_key_recovery_drt_fkv_evidence_chain_figure(ocr_items, width, height):
+        scene = build_full_key_recovery_drt_fkv_evidence_chain_scene(image_path, width, height, ocr_items, title=title)
+        scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
+        scene.setdefault("metadata", {})["reconstruction_mode"] = mode
+        return scene
     if is_unified_rank_based_evaluation_framework_figure(ocr_items, width, height):
         scene = build_unified_rank_based_evaluation_framework_scene(image_path, width, height, ocr_items, title=title)
         scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
