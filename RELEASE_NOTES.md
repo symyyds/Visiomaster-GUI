@@ -1,3 +1,23 @@
+# Fig4Visio v0.3.19 Release Notes
+
+This update adds a dedicated OCR-triggered semantic reconstruction template for SNN/NoC graph-attention utility-learning architecture figures. Detection requires a combined set of SNN/SNM, NoC, state-encoder/STCG, Edge Net, graph-attention/message-passing, aggregation, utility-head, loss, and optimizer signals, so the strategy is category-based rather than tied to one filename or image hash.
+
+## Core Updates
+
+- Added `snn_noc_graph_attention_utility_learning` detection before generic reconstruction and vector tracing, including split-token OCR handling for labels such as `State Encoder (MLP-based)` and `Spike-to-Packet Traffic Conflict Graph (STCG)`.
+- Rebuilds the SNN/SNM graph, editable node-utility table and micro bar charts, NoC mesh, correlation table, four temporal token rows, STCG, Edge Net, graph-attention/message-passing lanes, aggregation, recurrent state update, utility heads, loss, and optimizer as individual editable Visio objects.
+- Preserves source-visible STCG topology by representing the `2 -> 3` diagonal as two visible editable segments occluded by the temporal-contention callout, avoiding a false route near node 4.
+- Keeps `assets: []`, `visual_reference_layer: false`, and `raster_tile_policy: semantic_template_no_raster_tiles`; the source image and local raster tiles are not embedded in the VSDX package.
+- Added regression coverage for category selection, semantic component counts, key labels, arrow-plan coverage, and the no-raster contract.
+
+## Verification
+
+- `python -m pytest tests\test_public_release_smoke.py -q`: 36 passed
+- `python -m compileall -q scripts tests gui_app.py sync_to_skill.py`: passed
+- `dist\Fig4VisioGUI.exe --smoke`: passed
+- User-provided SNN/NoC graph-attention image: the GUI-equivalent workflow selected the semantic template on the first standard pass, created 149 editable nodes and 72 editable connector segments, achieved screenshot self-check score `0.6735`, reported `no_image_embedding=True`, passed the semantic gate, and allowed download.
+- Final VSDX package inspection: 16 package entries and 0 media/image entries.
+
 # Fig4Visio v0.3.18 Release Notes
 
 This update adds a dedicated OCR-triggered semantic reconstruction template for vertically layered Unified Full-Key Recovery and DRT-FKV evidence-chain figures. Detection requires the combined attack-protocol, local-scoring, byte-candidate, FKV, and D/R/T evidence-chain signals, so it is category-based rather than filename-specific.

@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 from full_key_recovery_drt_fkv_template import build_full_key_recovery_drt_fkv_evidence_chain_scene
+from snn_noc_graph_attention_template import build_snn_noc_graph_attention_utility_scene
 
 
 TARGET_WIDTH_IN = 13.333
@@ -1641,6 +1642,70 @@ def is_full_key_recovery_drt_fkv_evidence_chain_figure(
         and has_fkv_chain
         and has_evidence_chain
         and signal_count >= 6
+    )
+
+
+def is_snn_noc_graph_attention_utility_learning_figure(
+    ocr_items: list[dict[str, Any]],
+    width: int,
+    height: int,
+) -> bool:
+    corpus = ocr_corpus(ocr_items).lower()
+    compact = re.sub(r"[^a-z0-9]+", "", corpus)
+    aspect = width / max(1, height)
+
+    has_snn_module = "spikingneuronsynapsemodules" in compact and (
+        "snnsnm" in compact or "nodeutilitytable" in compact
+    )
+    has_noc_features = "nocphysicalarchitecturefeatures" in compact and (
+        "correlationfeaturetable" in compact or "networktopology" in compact
+    )
+    has_state_encoder = "stateencoder" in compact and "mlpbased" in compact and sum(
+        token in compact for token in ("temit", "trep", "tburst", "troute", "token", "source")
+    ) >= 3
+    has_stcg = (
+        "spiketopackettraffic" in compact and "conflictgraphstcg" in compact
+    ) or (
+        "stcg" in compact
+        and sum(token in compact for token in ("injection", "hotspot", "temporal", "contention")) >= 3
+    )
+    has_edge_net = "edgenet" in compact and "edgeembedding" in compact and (
+        "layernorm" in compact or "relu" in compact
+    )
+    has_graph_attention = "graphattention" in compact and sum(
+        token in compact for token in ("motifs", "logits", "softmax", "attention", "messagepassing")
+    ) >= 4
+    has_message_aggregation = "messageaggregation" in compact and (
+        "attentionweightedmessages" in compact or "aggregationof" in compact
+    )
+    has_utility_objective = (
+        "nodeutility" in compact
+        and "edgeutility" in compact
+        and "loss" in compact
+        and "optimizer" in compact
+    )
+    signal_count = sum(
+        bool(flag)
+        for flag in (
+            has_snn_module,
+            has_noc_features,
+            has_state_encoder,
+            has_stcg,
+            has_edge_net,
+            has_graph_attention,
+            has_message_aggregation,
+            has_utility_objective,
+        )
+    )
+    return (
+        1.15 <= aspect <= 1.55
+        and has_snn_module
+        and has_noc_features
+        and has_edge_net
+        and has_graph_attention
+        and has_message_aggregation
+        and has_utility_objective
+        and signal_count >= 7
     )
 
 
@@ -8784,6 +8849,11 @@ def build_scene(
     height, width = image.shape[:2]
     ocr_items = run_ocr(image_path)
     mode = str(reconstruction_mode or "standard").strip().lower()
+    if is_snn_noc_graph_attention_utility_learning_figure(ocr_items, width, height):
+        scene = build_snn_noc_graph_attention_utility_scene(image_path, width, height, ocr_items, title=title)
+        scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"
+        scene.setdefault("metadata", {})["reconstruction_mode"] = mode
+        return scene
     if is_full_key_recovery_drt_fkv_evidence_chain_figure(ocr_items, width, height):
         scene = build_full_key_recovery_drt_fkv_evidence_chain_scene(image_path, width, height, ocr_items, title=title)
         scene.setdefault("metadata", {})["raster_tile_policy"] = "semantic_template_no_raster_tiles"

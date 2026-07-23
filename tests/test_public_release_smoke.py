@@ -911,6 +911,78 @@ def test_full_key_recovery_drt_fkv_evidence_chain_uses_editable_template(tmp_pat
     assert len(scene["edges"]) >= 55
 
 
+def test_snn_noc_graph_attention_utility_learning_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "snn_noc_graph_attention_utility_learning.png"
+    Image.new("RGB", (1433, 1075), "white").save(source)
+    monkeypatch.setattr(
+        image_auto_scene,
+        "run_ocr",
+        lambda _path: fake_ocr_items([
+            "Spiking Neuron & Synapse Modules (SNN/SNM)",
+            "Node Utility Table",
+            "CPU usage memory network interface power",
+            "NoC Physical Architecture Features",
+            "Correlation Feature Table",
+            "network topology router processor core",
+            "State Encoder (MLP-based)",
+            "T_emit T_rep T_burst T_route Token Time Source",
+            "Spike-to-Packet Traffic Conflict Graph (STCG)",
+            "temporal contention injection hotspot",
+            "Edge Net",
+            "Linear LayerNorm Linear ReLU Edge Embedding",
+            "Graph Attention",
+            "motifs Logits Softmax Attention Message Passing",
+            "Message Aggregation",
+            "aggregation of attention-weighted messages",
+            "Node Utility",
+            "Edge Utility",
+            "Loss",
+            "Optimizer",
+        ]),
+    )
+
+    scene = image_auto_scene.build_scene(
+        source,
+        title="original",
+        allow_raster_tiles=False,
+        reconstruction_mode="standard",
+    )
+    texts = "\n".join(str(node.get("text", "")) for node in scene["nodes"])
+    node_types = [node.get("type") for node in scene["nodes"]]
+
+    assert scene["metadata"]["created_by"] == "fig4visio.image_auto_scene.snn_noc_graph_attention_utility_learning"
+    assert scene["metadata"]["architecture_template"] == "snn_noc_graph_attention_utility_learning"
+    assert scene["metadata"]["title"] == "SNN/NoC Graph-Attention Utility Learning Architecture"
+    assert scene["metadata"]["raster_tile_policy"] == "semantic_template_no_raster_tiles"
+    assert scene["metadata"]["region_strategy"] == "region_first"
+    assert scene["assets"] == []
+    assert all(node.get("type") != "image_tile" for node in scene["nodes"])
+    assert len(scene["nodes"]) >= 120
+    assert node_types.count("group_container") >= 15
+    assert node_types.count("ellipse_node") >= 11
+    assert node_types.count("feature_vector_stack") >= 4
+    assert node_types.count("math_text") >= 8
+    for label in [
+        "Spiking Neuron & Synapse Modules (SNN/SNM)",
+        "节点效用表\n(Node Utility Table)",
+        "NoC Physical Architecture Features",
+        "关联特征表\n(Correlation Feature Table)",
+        "Edge Net",
+        "Graph Attention",
+        "Message Passing",
+        "State Encoder\n(MLP-based)",
+        "Spike-to-Packet Traffic\nConflict Graph (STCG)",
+        "Message Aggregation",
+        "Tₖ = LayerNorm(Tₖ + M)",
+        "Node Utility",
+        "Edge Utility",
+        "Optimizer\n(e.g., SGD/Adam)",
+    ]:
+        assert label in texts
+    assert len(scene["edges"]) >= 68
+    assert len(scene["metadata"]["arrow_plan"]) == len(scene["edges"])
+
+
 def test_context_reordering_plm_qa_framework_uses_editable_template(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "context_reordering_plm_qa.png"
     Image.new("RGB", (1592, 982), "white").save(source)
